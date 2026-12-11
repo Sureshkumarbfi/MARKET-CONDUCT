@@ -997,14 +997,16 @@
 		.role-page-header .d-flex.align-items-center.gap-2 {
 			flex-grow: 1;
 			justify-content: flex-end;
+			flex-wrap: wrap;
+			row-gap: 6px;
 		}
 
 		.role-page-header .float-left {
 			position: absolute !important;
-			top: 215% !important;
+			top: 100% !important;
 			left: 0 !important;
 			width: 100% !important;
-			padding: 0px 20px 0 20px !important;
+			padding: 0px 12px 0 12px !important;
 			display: flex !important;
 			align-items: flex-end !important;
 			/* border-bottom: 3px solid #E66E00 !important;  */
@@ -1023,15 +1025,41 @@
 			color: #E66E00 !important;
 			border: none !important;
 			border-radius: 10px 10px 0 0 !important;
-			padding: 10px 10px !important;
+			padding: 8px clamp(5px, 0.65vw, 11px) !important;
+			font-size: clamp(10.5px, 0.92vw, 13.5px) !important;
 			margin-right: 2px !important;
-			height: 44px !important;
+			height: 40px !important;
 			font-weight: 600 !important;
 			box-shadow: none !important;
 			transform: none !important;
 			z-index: 1;
 			display: flex;
 			align-items: center;
+			white-space: nowrap !important;
+			flex-shrink: 0 !important;
+		}
+
+		@media (max-width: 1380px) {
+			.role-page-header h4 {
+				font-size: 16px !important;
+			}
+			.role-page-header .d-flex.align-items-center.gap-2 .role-btn {
+				font-size: 12px !important;
+				padding: 5px 8px !important;
+			}
+			.role-page-header .float-left .role-btn {
+				font-size: 11px !important;
+				padding: 7px 7px !important;
+				height: 38px !important;
+			}
+		}
+
+		@media (max-width: 1200px) {
+			.role-page-header .float-left .role-btn {
+				font-size: 10.5px !important;
+				padding: 6px 5px !important;
+				height: 36px !important;
+			}
 		}
 
 		.role-page-header .float-left .role-btn:not(.active):hover {
@@ -2313,8 +2341,8 @@
 			</div>
 
 			<div class="d-flex align-items-center gap-2" style="margin-top: 8px;"
-				th:classappend="${DEPARTMENTVALIDATION == 'YES' } ? ' tabmargin' ">
-				<div class="float-left" th:unless="${DEPARTMENTVALIDATION == 'YES'}">
+				th:classappend="${DEPARTMENTVALIDATION == 'YES' or SPECIALALLOCATION == 'YES'} ? ' tabmargin' ">
+				<div class="float-left" th:unless="${DEPARTMENTVALIDATION == 'YES' or SPECIALALLOCATION == 'YES'}">
 					<button class="role-btn" id="bankinformation-btn" onclick="navigateToTab('bankinformation')">Bank
 						Information</button>
 					<button class="role-btn" id="bankconsumers-btn" onclick="navigateToTab('bankconsumers')">Bank
@@ -2335,6 +2363,32 @@
 						onclick="navigateToTab('conductcultureassessment')">Conduct
 						Culture Assessment</button>
 
+				</div>
+
+				<div class="float-left" th:if="${SPECIALALLOCATION == 'YES'}">
+					<button class="role-btn" id="bankinformation-btn"
+						onclick="navigateToTabSpecial('bankinformation')">Bank
+						Information</button>
+					<button class="role-btn" id="bankconsumers-btn" onclick="navigateToTabSpecial('bankconsumers')">Bank
+						Consumers</button>
+					<button class="role-btn" id="complaints-btn"
+						onclick="navigateToTabSpecial('complaints')">Complaints</button>
+					<button class="role-btn" id="retailproducts-btn"
+						onclick="navigateToTabSpecial('retailproducts')">Retail
+						Products</button>
+					<button class="role-btn" id="bankemployee-btn" onclick="navigateToTabSpecial('bankemployee')">Bank
+						Employee</button>
+					<button class="role-btn" id="trainings-btn"
+						onclick="navigateToTabSpecial('trainings')">Trainings</button>
+					<button class="role-btn" id="additionalinformation-btn"
+						onclick="navigateToTabSpecial('additionalinformation')">Additional
+						Information</button>
+					<button class="role-btn" id="islamicbanking-btn"
+						onclick="navigateToTabSpecial('islamicbanking')">Islamic
+						Banking</button>
+					<button class="role-btn" id="conductcultureassessment-btn"
+						onclick="navigateToTabSpecial('conductcultureassessment')">Conduct
+						Culture Assessment</button>
 				</div>
 
 				<div class="float-left" th:if="${DEPARTMENTVALIDATION == 'YES'}">
@@ -2363,7 +2417,7 @@
 						Culture Assessment</button>
 
 				</div>
-				<div class="form-group mb-0" th:unless="${DEPARTMENTVALIDATION=='YES'}"
+				<div class="form-group mb-0" th:unless="${DEPARTMENTVALIDATION=='YES' or SPECIALALLOCATION=='YES'}"
 					th:hidden="${ROLEID != 'ADM-M' and ROLEID != 'ADM-C' and ROLEID != 'MGR'  and ROLEID != 'SUP-ADM' }">
 					<select id="branch" name="branch" style="width: 200px; display: none"
 						class="form-control form-control-sm " onchange="filtertable()" required>
@@ -2393,7 +2447,7 @@
 					</div>
 
 				</div>
-				<div class="form-group mb-0" th:if="${DEPARTMENTVALIDATION!='YES'}">
+				<div class="form-group mb-0" th:if="${DEPARTMENTVALIDATION!='YES' and SPECIALALLOCATION!='YES'}">
 					<div class="picker-wrapper" id="pickerWrapper">
 
 						<input type="text" class="date-input-field" id="dateInput" th:data-report-date="${REPORT_DATE}"
@@ -2423,13 +2477,18 @@
 				<div class="form-group mb-0" th:if="${DEPARTMENTVALIDATION=='YES'}">
 					<button class="role-btn" onclick="navigateTodatapage()">Summary
 					</button>
+					<button type="button" class="role-btn" onclick="navigateToSpecialAllocation()">Special
+						Allocation</button>
+				</div>
+				<div class="form-group mb-0" th:if="${SPECIALALLOCATION=='YES'}">
+					<button type="button" class="role-btn" onclick="navigateTodatapage()">Back to Report</button>
 				</div>
 				<!-- 				<div class="form-group mb-0" th:if="${DEPARTMENTVALIDATION != 'YES' and mgrsummary =='YES' and (ROLEID == 'MGR' or ROLEID == 'SUP-ADM')}">
 					<button class="role-btn" onclick="navigateTodatamgrsumpage()">M/C  View
 					</button>
 				</div> -->
 				<button type="button"
-					th:if="${DEPARTMENTVALIDATION != 'YES' and (ROLEID == 'MGR' or ROLEID == 'SUP-ADM' or ROLEID == 'ADM-M' or ROLEID == 'ADM-C') and formmode != 'conductcultureassessment'}"
+					th:if="${DEPARTMENTVALIDATION != 'YES' and SPECIALALLOCATION != 'YES' and (ROLEID == 'MGR' or ROLEID == 'SUP-ADM' or ROLEID == 'ADM-M' or ROLEID == 'ADM-C') and formmode != 'conductcultureassessment'}"
 					class="role-btn" id="toggleTableBtn" onclick="toggleTable()">
 					Manager View</button>
 				<!-- <div class="form-group mb-0" th:if="${DEPARTMENTVALIDATION != 'YES' and mgrsummary =='NO' and (ROLEID == 'MGR' or ROLEID == 'SUP-ADM')}">
@@ -2437,7 +2496,12 @@
 					</button>
 				</div> -->
 				<div class="form-group mb-0"
-					th:if="${DEPARTMENTVALIDATION != 'YES' and (ROLEID == 'ADM-M' or ROLEID == 'ADM-C')}">
+					th:if="${DEPARTMENTVALIDATION != 'YES' and SPECIALALLOCATION != 'YES' and (ROLEID == 'ADM-M' or ROLEID == 'ADM-C' or ROLEID == 'MGR' or ROLEID == 'SUP-ADM')}">
+					<button type="button" class="role-btn" onclick="navigateToSpecialAllocation()">Special
+						Allocation</button>
+				</div>
+				<div class="form-group mb-0"
+					th:if="${DEPARTMENTVALIDATION != 'YES' and SPECIALALLOCATION != 'YES' and (ROLEID == 'ADM-M' or ROLEID == 'ADM-C')}">
 
 					<input type="hidden" name="selecteddept" id="selecteddeptHidden" th:value="${DEPARTMENT}" />
 
@@ -2909,16 +2973,14 @@
 										<td th:text="${row.description}" style="min-width: 400px ! important;">Metric
 											Name</td>
 
-										<td class="clickable-cell"
-											th:text="${row.q1Value != null ? row.q1Value : ' - '}"
+										<td class="clickable-cell" th:text="${row.q1ValueDisplay}"
 											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 3 ? quarterDates[3] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
 											0</td>
 
-										<td class="clickable-cell"
-											th:text="${row.q2Value != null ? row.q2Value : ' - '}"
+										<td class="clickable-cell" th:text="${row.q2ValueDisplay}"
 											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 2 ? quarterDates[2] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
@@ -2931,8 +2993,7 @@
 												N/A </span>
 										</td>
 
-										<td class="clickable-cell"
-											th:text="${row.q3Value != null ? row.q3Value : ' - '}"
+										<td class="clickable-cell" th:text="${row.q3ValueDisplay}"
 											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 1 ? quarterDates[1] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
@@ -2946,8 +3007,8 @@
 
 										<td class="clickable-cell"
 											th:classappend="${timeperiod != 'YEARLY'} ? ' manager-verify-cell'"
-											th:text="${row.q4Value != null ? row.q4Value : ' - '}"
-											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+											th:text="${row.q4ValueDisplay}" th:data-cellname="${row.cellName}"
+											th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 0 ? quarterDates[0] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -2959,8 +3020,8 @@
 												N/A </span>
 										</td>
 										<td th:if="${timeperiod =='YEARLY'}" class="clickable-cell"
-											th:text="${row.lastYearValue != null ? row.lastYearValue : ' - '}"
-											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+											th:text="${row.lastYearValueDisplay}" th:data-cellname="${row.cellName}"
+											th:data-fieldname="${row.description}"
 											th:data-columndate="${yearDates.size() > 1 ? yearDates[1] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="YEARLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -2968,8 +3029,8 @@
 
 										<td th:if="${timeperiod =='YEARLY'}" class="clickable-cell"
 											th:classappend="${timeperiod == 'YEARLY'} ? ' manager-verify-cell'"
-											th:text="${row.currentYearValue != null ? row.currentYearValue : ' - '}"
-											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+											th:text="${row.currentYearValueDisplay}" th:data-cellname="${row.cellName}"
+											th:data-fieldname="${row.description}"
 											th:data-columndate="${yearDates.size() > 0 ? yearDates[0] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="YEARLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -6229,16 +6290,14 @@
 										<td th:text="${row.description}" style="min-width: 400px ! important;">Metric
 											Name</td>
 
-										<td class="clickable-cell"
-											th:text="${row.q1Value != null ? row.q1Value : ' - '}"
+										<td class="clickable-cell" th:text="${row.q1ValueDisplay}"
 											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 3 ? quarterDates[3] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
 											0</td>
 
-										<td class="clickable-cell"
-											th:text="${row.q2Value != null ? row.q2Value : ' - '}"
+										<td class="clickable-cell" th:text="${row.q2ValueDisplay}"
 											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 2 ? quarterDates[2] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
@@ -6251,8 +6310,7 @@
 												N/A </span>
 										</td>
 
-										<td class="clickable-cell"
-											th:text="${row.q3Value != null ? row.q3Value : ' - '}"
+										<td class="clickable-cell" th:text="${row.q3ValueDisplay}"
 											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 1 ? quarterDates[1] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
@@ -6266,8 +6324,8 @@
 
 										<td class="clickable-cell"
 											th:classappend="${timeperiod != 'YEARLY'} ? ' manager-verify-cell'"
-											th:text="${row.q4Value != null ? row.q4Value : ' - '}"
-											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+											th:text="${row.q4ValueDisplay}" th:data-cellname="${row.cellName}"
+											th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 0 ? quarterDates[0] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -6279,8 +6337,8 @@
 												N/A </span>
 										</td>
 										<td th:if="${timeperiod =='YEARLY'}" class="clickable-cell"
-											th:text="${row.lastYearValue != null ? row.lastYearValue : ' - '}"
-											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+											th:text="${row.lastYearValueDisplay}" th:data-cellname="${row.cellName}"
+											th:data-fieldname="${row.description}"
 											th:data-columndate="${yearDates.size() > 1 ? yearDates[1] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="YEARLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -6288,8 +6346,8 @@
 
 										<td th:if="${timeperiod =='YEARLY'}" class="clickable-cell"
 											th:classappend="${timeperiod == 'YEARLY'} ? ' manager-verify-cell'"
-											th:text="${row.currentYearValue != null ? row.currentYearValue : ' - '}"
-											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+											th:text="${row.currentYearValueDisplay}" th:data-cellname="${row.cellName}"
+											th:data-fieldname="${row.description}"
 											th:data-columndate="${yearDates.size() > 0 ? yearDates[0] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="YEARLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -8497,16 +8555,14 @@
 										<td th:text="${row.description}" style="min-width: 400px ! important;">Metric
 											Name</td>
 
-										<td class="clickable-cell"
-											th:text="${row.q1Value != null ? row.q1Value : ' - '}"
+										<td class="clickable-cell" th:text="${row.q1ValueDisplay}"
 											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 3 ? quarterDates[3] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
 											0</td>
 
-										<td class="clickable-cell"
-											th:text="${row.q2Value != null ? row.q2Value : ' - '}"
+										<td class="clickable-cell" th:text="${row.q2ValueDisplay}"
 											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 2 ? quarterDates[2] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
@@ -8519,8 +8575,7 @@
 												N/A </span>
 										</td>
 
-										<td class="clickable-cell"
-											th:text="${row.q3Value != null ? row.q3Value : ' - '}"
+										<td class="clickable-cell" th:text="${row.q3ValueDisplay}"
 											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 1 ? quarterDates[1] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
@@ -8534,8 +8589,8 @@
 
 										<td class="clickable-cell"
 											th:classappend="${timeperiod != 'YEARLY'} ? ' manager-verify-cell'"
-											th:text="${row.q4Value != null ? row.q4Value : ' - '}"
-											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+											th:text="${row.q4ValueDisplay}" th:data-cellname="${row.cellName}"
+											th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 0 ? quarterDates[0] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -8547,8 +8602,8 @@
 												N/A </span>
 										</td>
 										<td th:if="${timeperiod =='YEARLY'}" class="clickable-cell"
-											th:text="${row.lastYearValue != null ? row.lastYearValue : ' - '}"
-											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+											th:text="${row.lastYearValueDisplay}" th:data-cellname="${row.cellName}"
+											th:data-fieldname="${row.description}"
 											th:data-columndate="${yearDates.size() > 1 ? yearDates[1] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="YEARLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -8556,8 +8611,8 @@
 
 										<td th:if="${timeperiod =='YEARLY'}" class="clickable-cell"
 											th:classappend="${timeperiod == 'YEARLY'} ? ' manager-verify-cell'"
-											th:text="${row.currentYearValue != null ? row.currentYearValue : ' - '}"
-											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+											th:text="${row.currentYearValueDisplay}" th:data-cellname="${row.cellName}"
+											th:data-fieldname="${row.description}"
 											th:data-columndate="${yearDates.size() > 0 ? yearDates[0] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="YEARLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -11846,16 +11901,14 @@
 										<td th:text="${row.description}" style="min-width: 400px ! important;">Metric
 											Name</td>
 
-										<td class="clickable-cell"
-											th:text="${row.q1Value != null ? row.q1Value : ' - '}"
+										<td class="clickable-cell" th:text="${row.q1ValueDisplay}"
 											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 3 ? quarterDates[3] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
 											0</td>
 
-										<td class="clickable-cell"
-											th:text="${row.q2Value != null ? row.q2Value : ' - '}"
+										<td class="clickable-cell" th:text="${row.q2ValueDisplay}"
 											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 2 ? quarterDates[2] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
@@ -11868,8 +11921,7 @@
 												N/A </span>
 										</td>
 
-										<td class="clickable-cell"
-											th:text="${row.q3Value != null ? row.q3Value : ' - '}"
+										<td class="clickable-cell" th:text="${row.q3ValueDisplay}"
 											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 1 ? quarterDates[1] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
@@ -11883,8 +11935,8 @@
 
 										<td class="clickable-cell"
 											th:classappend="${timeperiod != 'YEARLY'} ? ' manager-verify-cell'"
-											th:text="${row.q4Value != null ? row.q4Value : ' - '}"
-											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+											th:text="${row.q4ValueDisplay}" th:data-cellname="${row.cellName}"
+											th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 0 ? quarterDates[0] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -11896,8 +11948,8 @@
 												N/A </span>
 										</td>
 										<td th:if="${timeperiod =='YEARLY'}" class="clickable-cell"
-											th:text="${row.lastYearValue != null ? row.lastYearValue : ' - '}"
-											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+											th:text="${row.lastYearValueDisplay}" th:data-cellname="${row.cellName}"
+											th:data-fieldname="${row.description}"
 											th:data-columndate="${yearDates.size() > 1 ? yearDates[1] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="YEARLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -11905,8 +11957,8 @@
 
 										<td th:if="${timeperiod =='YEARLY'}" class="clickable-cell"
 											th:classappend="${timeperiod == 'YEARLY'} ? ' manager-verify-cell'"
-											th:text="${row.currentYearValue != null ? row.currentYearValue : ' - '}"
-											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+											th:text="${row.currentYearValueDisplay}" th:data-cellname="${row.cellName}"
+											th:data-fieldname="${row.description}"
 											th:data-columndate="${yearDates.size() > 0 ? yearDates[0] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="YEARLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -12283,14 +12335,14 @@
 									<td th:text="${row.description}" style="min-width: 400px ! important;">Metric Name
 									</td>
 
-									<td class="clickable-cell" th:text="${row.q1Value != null ? row.q1Value : ' - '}"
+									<td class="clickable-cell" th:text="${row.q1ValueDisplay}"
 										th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 										th:data-columndate="${quarterDates.size() > 3 ? quarterDates[3] : ''}"
 										th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
 										onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
 										0</td>
 
-									<td class="clickable-cell" th:text="${row.q2Value != null ? row.q2Value : ' - '}"
+									<td class="clickable-cell" th:text="${row.q2ValueDisplay}"
 										th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 										th:data-columndate="${quarterDates.size() > 2 ? quarterDates[2] : ''}"
 										th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
@@ -12303,7 +12355,7 @@
 											N/A </span>
 									</td>
 
-									<td class="clickable-cell" th:text="${row.q3Value != null ? row.q3Value : ' - '}"
+									<td class="clickable-cell" th:text="${row.q3ValueDisplay}"
 										th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 										th:data-columndate="${quarterDates.size() > 1 ? quarterDates[1] : ''}"
 										th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
@@ -12317,8 +12369,8 @@
 
 									<td class="clickable-cell"
 										th:classappend="${timeperiod != 'YEARLY'} ? ' manager-verify-cell'"
-										th:text="${row.q4Value != null ? row.q4Value : ' - '}"
-										th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+										th:text="${row.q4ValueDisplay}" th:data-cellname="${row.cellName}"
+										th:data-fieldname="${row.description}"
 										th:data-columndate="${quarterDates.size() > 0 ? quarterDates[0] : ''}"
 										th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
 										onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -12330,8 +12382,8 @@
 											N/A </span>
 									</td>
 									<td th:if="${timeperiod =='YEARLY'}" class="clickable-cell"
-										th:text="${row.lastYearValue != null ? row.lastYearValue : ' - '}"
-										th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+										th:text="${row.lastYearValueDisplay}" th:data-cellname="${row.cellName}"
+										th:data-fieldname="${row.description}"
 										th:data-columndate="${yearDates.size() > 1 ? yearDates[1] : ''}"
 										th:data-reportdate="${reportDate}" data-periodtype="YEARLY"
 										onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -12339,8 +12391,8 @@
 
 									<td th:if="${timeperiod =='YEARLY'}" class="clickable-cell"
 										th:classappend="${timeperiod == 'YEARLY'} ? ' manager-verify-cell'"
-										th:text="${row.currentYearValue != null ? row.currentYearValue : ' - '}"
-										th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+										th:text="${row.currentYearValueDisplay}" th:data-cellname="${row.cellName}"
+										th:data-fieldname="${row.description}"
 										th:data-columndate="${yearDates.size() > 0 ? yearDates[0] : ''}"
 										th:data-reportdate="${reportDate}" data-periodtype="YEARLY"
 										onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -12641,16 +12693,14 @@
 										<td th:text="${row.description}" style="min-width: 400px ! important;">Metric
 											Name</td>
 
-										<td class="clickable-cell"
-											th:text="${row.q1Value != null ? row.q1Value : ' - '}"
+										<td class="clickable-cell" th:text="${row.q1ValueDisplay}"
 											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 3 ? quarterDates[3] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
 											0</td>
 
-										<td class="clickable-cell"
-											th:text="${row.q2Value != null ? row.q2Value : ' - '}"
+										<td class="clickable-cell" th:text="${row.q2ValueDisplay}"
 											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 2 ? quarterDates[2] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
@@ -12663,8 +12713,7 @@
 												N/A </span>
 										</td>
 
-										<td class="clickable-cell"
-											th:text="${row.q3Value != null ? row.q3Value : ' - '}"
+										<td class="clickable-cell" th:text="${row.q3ValueDisplay}"
 											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 1 ? quarterDates[1] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
@@ -12678,8 +12727,8 @@
 
 										<td class="clickable-cell"
 											th:classappend="${timeperiod != 'YEARLY'} ? ' manager-verify-cell'"
-											th:text="${row.q4Value != null ? row.q4Value : ' - '}"
-											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+											th:text="${row.q4ValueDisplay}" th:data-cellname="${row.cellName}"
+											th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 0 ? quarterDates[0] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -12691,8 +12740,8 @@
 												N/A </span>
 										</td>
 										<td th:if="${timeperiod =='YEARLY'}" class="clickable-cell"
-											th:text="${row.lastYearValue != null ? row.lastYearValue : ' - '}"
-											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+											th:text="${row.lastYearValueDisplay}" th:data-cellname="${row.cellName}"
+											th:data-fieldname="${row.description}"
 											th:data-columndate="${yearDates.size() > 1 ? yearDates[1] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="YEARLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -12700,8 +12749,8 @@
 
 										<td th:if="${timeperiod =='YEARLY'}" class="clickable-cell"
 											th:classappend="${timeperiod == 'YEARLY'} ? ' manager-verify-cell'"
-											th:text="${row.currentYearValue != null ? row.currentYearValue : ' - '}"
-											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+											th:text="${row.currentYearValueDisplay}" th:data-cellname="${row.cellName}"
+											th:data-fieldname="${row.description}"
 											th:data-columndate="${yearDates.size() > 0 ? yearDates[0] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="YEARLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -14852,16 +14901,14 @@
 										<td th:text="${row.description}" style="min-width: 400px ! important;">Metric
 											Name</td>
 
-										<td class="clickable-cell"
-											th:text="${row.q1Value != null ? row.q1Value : ' - '}"
+										<td class="clickable-cell" th:text="${row.q1ValueDisplay}"
 											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 3 ? quarterDates[3] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
 											0</td>
 
-										<td class="clickable-cell"
-											th:text="${row.q2Value != null ? row.q2Value : ' - '}"
+										<td class="clickable-cell" th:text="${row.q2ValueDisplay}"
 											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 2 ? quarterDates[2] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
@@ -14874,8 +14921,7 @@
 												N/A </span>
 										</td>
 
-										<td class="clickable-cell"
-											th:text="${row.q3Value != null ? row.q3Value : ' - '}"
+										<td class="clickable-cell" th:text="${row.q3ValueDisplay}"
 											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 1 ? quarterDates[1] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
@@ -14889,8 +14935,8 @@
 
 										<td class="clickable-cell"
 											th:classappend="${timeperiod != 'YEARLY'} ? ' manager-verify-cell'"
-											th:text="${row.q4Value != null ? row.q4Value : ' - '}"
-											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+											th:text="${row.q4ValueDisplay}" th:data-cellname="${row.cellName}"
+											th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 0 ? quarterDates[0] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -14902,8 +14948,8 @@
 												N/A </span>
 										</td>
 										<td th:if="${timeperiod =='YEARLY'}" class="clickable-cell"
-											th:text="${row.lastYearValue != null ? row.lastYearValue : ' - '}"
-											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+											th:text="${row.lastYearValueDisplay}" th:data-cellname="${row.cellName}"
+											th:data-fieldname="${row.description}"
 											th:data-columndate="${yearDates.size() > 1 ? yearDates[1] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="YEARLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -14911,8 +14957,8 @@
 
 										<td th:if="${timeperiod =='YEARLY'}" class="clickable-cell"
 											th:classappend="${timeperiod == 'YEARLY'} ? ' manager-verify-cell'"
-											th:text="${row.currentYearValue != null ? row.currentYearValue : ' - '}"
-											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+											th:text="${row.currentYearValueDisplay}" th:data-cellname="${row.cellName}"
+											th:data-fieldname="${row.description}"
 											th:data-columndate="${yearDates.size() > 0 ? yearDates[0] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="YEARLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -15766,16 +15812,14 @@
 										<td th:text="${row.description}" style="min-width: 400px ! important;">Metric
 											Name</td>
 
-										<td class="clickable-cell"
-											th:text="${row.q1Value != null ? row.q1Value : ' - '}"
+										<td class="clickable-cell" th:text="${row.q1ValueDisplay}"
 											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 3 ? quarterDates[3] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
 											0</td>
 
-										<td class="clickable-cell"
-											th:text="${row.q2Value != null ? row.q2Value : ' - '}"
+										<td class="clickable-cell" th:text="${row.q2ValueDisplay}"
 											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 2 ? quarterDates[2] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
@@ -15788,8 +15832,7 @@
 												N/A </span>
 										</td>
 
-										<td class="clickable-cell"
-											th:text="${row.q3Value != null ? row.q3Value : ' - '}"
+										<td class="clickable-cell" th:text="${row.q3ValueDisplay}"
 											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 1 ? quarterDates[1] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
@@ -15803,8 +15846,8 @@
 
 										<td class="clickable-cell"
 											th:classappend="${timeperiod != 'YEARLY'} ? ' manager-verify-cell'"
-											th:text="${row.q4Value != null ? row.q4Value : ' - '}"
-											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+											th:text="${row.q4ValueDisplay}" th:data-cellname="${row.cellName}"
+											th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 0 ? quarterDates[0] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="QUARTERLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -15816,8 +15859,8 @@
 												N/A </span>
 										</td>
 										<td th:if="${timeperiod =='YEARLY'}" class="clickable-cell"
-											th:text="${row.lastYearValue != null ? row.lastYearValue : ' - '}"
-											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+											th:text="${row.lastYearValueDisplay}" th:data-cellname="${row.cellName}"
+											th:data-fieldname="${row.description}"
 											th:data-columndate="${yearDates.size() > 1 ? yearDates[1] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="YEARLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -15825,8 +15868,8 @@
 
 										<td th:if="${timeperiod =='YEARLY'}" class="clickable-cell"
 											th:classappend="${timeperiod == 'YEARLY'} ? ' manager-verify-cell'"
-											th:text="${row.currentYearValue != null ? row.currentYearValue : ' - '}"
-											th:data-cellname="${row.cellName}" th:data-fieldname="${row.description}"
+											th:text="${row.currentYearValueDisplay}" th:data-cellname="${row.cellName}"
+											th:data-fieldname="${row.description}"
 											th:data-columndate="${yearDates.size() > 0 ? yearDates[0] : ''}"
 											th:data-reportdate="${reportDate}" data-periodtype="YEARLY"
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">
@@ -16564,7 +16607,7 @@
 										<td th:text="${row.description}" style="min-width: 400px ! important;" >Metric Name</td>
 
 										<td class="clickable-cell"
-											th:text="${row.q1Value != null ? row.q1Value : ' - '}"
+											th:text="${row.q1ValueDisplay}"
 											th:data-cellname="${row.cellName}"
 											th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 3 ? quarterDates[3] : ''}"
@@ -16573,7 +16616,7 @@
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">0</td>
 
 										<td class="clickable-cell"
-											th:text="${row.q2Value != null ? row.q2Value : ' - '}"
+											th:text="${row.q2ValueDisplay}"
 											th:data-cellname="${row.cellName}"
 											th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 2 ? quarterDates[2] : ''}"
@@ -16582,7 +16625,7 @@
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">0</td>
 
 										<td class="clickable-cell"
-											th:text="${row.q3Value != null ? row.q3Value : ' - '}"
+											th:text="${row.q3ValueDisplay}"
 											th:data-cellname="${row.cellName}"
 											th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 1 ? quarterDates[1] : ''}"
@@ -16591,7 +16634,7 @@
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">0</td>
 
 										<td class="clickable-cell" th:classappend="${timeperiod != 'YEARLY'} ? ' manager-verify-cell'"
-											th:text="${row.q4Value != null ? row.q4Value : ' - '}"
+											th:text="${row.q4ValueDisplay}"
 											th:data-cellname="${row.cellName}"
 											th:data-fieldname="${row.description}"
 											th:data-columndate="${quarterDates.size() > 0 ? quarterDates[0] : ''}"
@@ -16605,7 +16648,7 @@
 											class="text-muted"> N/A </span></td>
 
 										<td th:if="${timeperiod =='YEARLY'}" class="clickable-cell"
-											th:text="${row.lastYearValue != null ? row.lastYearValue : ' - '}"
+											th:text="${row.lastYearValueDisplay}"
 											th:data-cellname="${row.cellName}"
 											th:data-fieldname="${row.description}"
 											th:data-columndate="${yearDates.size() > 1 ? yearDates[1] : ''}"
@@ -16613,7 +16656,7 @@
 											onclick="generateReport(this.getAttribute('data-cellname'), this.getAttribute('data-fieldname'), this.getAttribute('data-columndate'), this.getAttribute('data-reportdate'), this.getAttribute('data-periodtype'))">0</td>
 
 										<td th:if="${timeperiod =='YEARLY'}" class="clickable-cell" th:classappend="${timeperiod == 'YEARLY'} ? ' manager-verify-cell'"
-											th:text="${row.currentYearValue != null ? row.currentYearValue : ' - '}"
+											th:text="${row.currentYearValueDisplay}"
 											th:data-cellname="${row.cellName}"
 											th:data-fieldname="${row.description}"
 											th:data-columndate="${yearDates.size() > 0 ? yearDates[0] : ''}"
@@ -16886,6 +16929,10 @@
 										style="border-left: 1px solid #ccc; height: 20px; margin: 0 5px;"></span>
 								</span>
 
+								<button type="button" id="download-preview-btn" class="preview-btn"
+									style="padding: 2px 8px; font-size: 14px;" title="Download Document"
+									onclick="downloadPreview()"><i class="fa fa-download"></i></button>
+
 								<button type="button" id="close-preview-btn"
 									style="background: none; border: none; font-size: 20px; cursor: pointer; color: #888;">&times;</button>
 							</div>
@@ -16916,6 +16963,113 @@
 						style="display: none; background-color: #dc3545; border-color: #dc3545; color: white;">Revert</button>
 					<button type="button" class="role-btn" id="modal-verify-btn"
 						style="display: none; background-color: #28a745; border-color: #28a745; color: white;">Verify</button>
+				</div>
+			</div>
+		</div>
+	</div>
+	<div id="negativeValueAlertOverlay"
+		style="display: none; position: fixed; inset: 0; z-index: 10050; background: rgba(0, 0, 0, 0.45); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); align-items: center; justify-content: center;">
+		<div
+			style="width: 100%; max-width: 400px; margin: 16px; background: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);">
+			<div class="menu-title-header"
+				style="padding: 12px 18px; display: flex; align-items: center; justify-content: space-between;">
+				<div class="modal-title" style="color: #ffffff; margin: 0; font-weight: bold; font-size: 16px;">
+					<i class="fa fa-exclamation-triangle" style="margin-right: 8px;"></i>Validation Alert
+				</div>
+				<button type="button" id="negValAlertCloseBtn" aria-label="Close"
+					style="background: none; border: none; color: #ffffff; font-size: 20px; line-height: 1; cursor: pointer;">&times;</button>
+			</div>
+			<div style="padding: 22px 24px 16px 24px; text-align: center;">
+				<div
+					style="width: 46px; height: 46px; margin: 0 auto 12px auto; border-radius: 50%; background: #fff3cd; color: #dc3545; display: flex; align-items: center; justify-content: center; font-size: 22px;">
+					<i class="fa fa-ban"></i>
+				</div>
+				<p style="margin: 0; font-size: 15px; font-weight: 600; color: #333;">Negative values are not allowed.
+				</p>
+				<p style="margin: 6px 0 0 0; font-size: 12px; color: #6c757d;">Please enter a valid non-negative value
+					(0 or greater).</p>
+			</div>
+			<div
+				style="padding: 12px 20px 16px 20px; background-color: #f8f9fa; border-top: 1px solid #e9ecef; display: flex; justify-content: center;">
+				<button type="button" class="role-btn" id="negValAlertOkBtn" style="min-width: 96px;">OK</button>
+			</div>
+		</div>
+	</div>
+	<div id="specialAllocAlertOverlay"
+		style="display: none; position: fixed; inset: 0; z-index: 10055; background: rgba(0, 0, 0, 0.45); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); align-items: center; justify-content: center;">
+		<div
+			style="width: 100%; max-width: 420px; margin: 16px; background: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);">
+			<div class="menu-title-header"
+				style="padding: 12px 18px; display: flex; align-items: center; justify-content: space-between;">
+				<div class="modal-title" id="specialAllocAlertTitle"
+					style="color: #ffffff; margin: 0; font-weight: bold; font-size: 16px;">
+					<i class="fa fa-info-circle" style="margin-right: 8px;"></i>Field Instruction
+				</div>
+				<button type="button" id="specialAllocAlertCloseBtn" aria-label="Close"
+					style="background: none; border: none; color: #ffffff; font-size: 20px; line-height: 1; cursor: pointer;">&times;</button>
+			</div>
+			<div style="padding: 22px 24px 16px 24px; text-align: center;">
+				<div id="specialAllocAlertIconWrap"
+					style="width: 46px; height: 46px; margin: 0 auto 12px auto; border-radius: 50%; background: #e8f4fd; color: #0c5460; display: flex; align-items: center; justify-content: center; font-size: 22px;">
+					<i class="fa fa-info"></i>
+				</div>
+				<p id="specialAllocAlertMsg" style="margin: 0; font-size: 15px; font-weight: 600; color: #333;"></p>
+			</div>
+			<div
+				style="padding: 12px 20px 16px 20px; background-color: #f8f9fa; border-top: 1px solid #e9ecef; display: flex; justify-content: center;">
+				<button type="button" class="role-btn" id="specialAllocAlertOkBtn" style="min-width: 96px;">OK</button>
+			</div>
+		</div>
+	</div>
+	<div class="modal fade" id="specialColEditorModal" tabindex="-1" role="dialog" aria-hidden="true">
+		<div class="modal-dialog modal-dialog-centered" role="document">
+			<div class="modal-content" style="border: none; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);">
+				<div class="menu-title-header"
+					style="padding: 14px 20px; display: flex; align-items: center; justify-content: space-between;">
+					<div class="modal-title" style="color: white; margin: 0; font-weight: bold; font-size: 16px;">
+						Column Popup Settings
+					</div>
+					<button type="button" class="close" data-dismiss="modal"
+						style="color: white; opacity: 1;">&times;</button>
+				</div>
+				<div class="modal-body" style="padding: 18px 22px;">
+					<input type="hidden" id="specColEditorKey" />
+					<div class="form-group mb-3">
+						<label style="font-size: 12px; font-weight: 600; color: #6c757d;">Report Column Header</label>
+						<div id="specColEditorHeaderText"
+							style="font-size: 14px; font-weight: 600; color: #212529; background: #f8f9fa; padding: 8px 10px; border-radius: 4px; border: 1px solid #e9ecef;">
+						</div>
+					</div>
+					<div class="form-group mb-3">
+						<label
+							style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; font-size: 14px;">
+							<input type="checkbox" id="specColEditorEnabled" />
+							Show instruction popup when user clicks any cell in this column
+						</label>
+					</div>
+					<div class="form-group mb-3">
+						<label style="font-size: 13px; font-weight: 600;">Quick Preset</label>
+						<select id="specColEditorPreset" class="form-control form-control-sm">
+							<option value="CUSTOM">Custom Message</option>
+							<option value="THOUSANDS">Values in '000s</option>
+							<option value="PERCENTAGE">Percentage (0 - 100%)</option>
+						</select>
+					</div>
+					<div class="form-group mb-3">
+						<label style="font-size: 13px; font-weight: 600;">Popup Title</label>
+						<input type="text" id="specColEditorTitle" class="form-control form-control-sm"
+							placeholder="Field Instruction" />
+					</div>
+					<div class="form-group mb-0">
+						<label style="font-size: 13px; font-weight: 600;">Popup Message</label>
+						<textarea id="specColEditorMessage" class="form-control form-control-sm" rows="3"
+							placeholder="Enter the message to display when user clicks a cell in this column..."></textarea>
+					</div>
+				</div>
+				<div class="modal-footer"
+					style="border-top: 1px solid #e9ecef; padding: 12px 20px; background-color: #f8f9fa;">
+					<button type="button" class="role-btn" data-dismiss="modal">Cancel</button>
+					<button type="button" class="role-btn" id="specColEditorApplyBtn">Apply</button>
 				</div>
 			</div>
 		</div>
@@ -17131,6 +17285,10 @@
 										title="Zoom In">&plus;</button>
 									<span style="border-left: 1px solid #ccc; height: 20px; margin: 0 5px;"></span>
 								</span>
+
+								<button type="button" id="cca-download-preview-btn" class="preview-btn"
+									style="padding: 2px 8px; font-size: 14px;" title="Download Document"
+									onclick="downloadPreview()"><i class="fa fa-download"></i></button>
 
 								<button type="button" id="cca-close-preview-btn"
 									style="background: none; border: none; font-size: 20px; cursor: pointer; color: #888;">&times;</button>
@@ -17613,6 +17771,17 @@
 			document.getElementById("bob-loader").setAttribute("aria-hidden", "false");
 			window.location.href = 'RT_MC_Reports?formmode=' + tabId + '&deptvalid=YES' + '&reportDate=' + contextReportDate + '&timeperiod=' + timeperiod;
 		}
+		function navigateToTabSpecial(tabId) {
+			const contextReportDate = /*[[${REPORT_DATE}]]*/ '';
+			const timeperiod = /*[[${timeperiod}]]*/ '';
+			document.getElementById("bob-loader").setAttribute("aria-hidden", "false");
+			window.location.href = 'RT_MC_Reports?formmode=' + tabId + '&specialvalid=YES' + '&reportDate=' + contextReportDate + '&timeperiod=' + timeperiod;
+		}
+		function navigateToSpecialAllocation() {
+			const params = new URLSearchParams(window.location.search);
+			const tabId = params.get('formmode') || 'bankinformation';
+			navigateToTabSpecial(tabId);
+		}
 
 		function handleClick(tabId) {
 			// Remove active class from all buttons
@@ -17634,7 +17803,35 @@
 			else {
 				handleClick(formmode);
 			}
+			syncMcTabsLayout();
 		});
+
+		function syncMcTabsLayout() {
+			const pageHeader = document.getElementById('pageHeader');
+			const tabBar = pageHeader ? pageHeader.querySelector('.float-left') : null;
+			const activePane = document.querySelector('#tabHeader .tab-pane.active') || document.querySelector('#tabHeader .tab-pane');
+			if (!pageHeader || !tabBar || !activePane) return;
+
+			const formEl = activePane.querySelector('form#reportForm') || activePane.querySelector('form') || activePane.querySelector('.text-center.mt-4');
+			if (!formEl) return;
+
+			const tabH = tabBar.offsetHeight || 44;
+			formEl.style.paddingTop = (tabH + 6) + 'px';
+
+			const headerRect = pageHeader.getBoundingClientRect();
+			const formRect = formEl.getBoundingClientRect();
+			const targetTop = Math.max(pageHeader.offsetHeight, (formRect.top - headerRect.top) + 6);
+			tabBar.style.setProperty('top', targetTop + 'px', 'important');
+		}
+
+		window.addEventListener('resize', syncMcTabsLayout);
+		window.addEventListener('load', syncMcTabsLayout);
+		if (window.ResizeObserver) {
+			const hdr = document.getElementById('pageHeader');
+			if (hdr) {
+				new ResizeObserver(syncMcTabsLayout).observe(hdr);
+			}
+		}
 
 		function showResultModal(title, message) {
 			$('#resultModalLabel').text(title);
@@ -17664,6 +17861,35 @@
 		document.addEventListener("DOMContentLoaded", function () {
 
 			const dataType = /*[[${DEPARTMENTVALIDATION}]]*/ null;
+			const specialAllocFlag = /*[[${SPECIALALLOCATION}]]*/ 'NO';
+			const DB_CALC_OPERATIONS = /*[[${funcList}]]*/['SUM', 'MAX', 'AVG', 'MIN'];
+			const SPECIAL_ALLOC_LIST = /*[[${specialAllocList}]]*/[];
+
+			window.MC_DEPT_VALIDATION_MODE = (dataType && dataType.trim().toUpperCase() === 'YES');
+			window.MC_SPECIAL_ALLOC_MODE = (specialAllocFlag && specialAllocFlag.trim().toUpperCase() === 'YES');
+			window.MC_SPECIAL_ROW_RULES = {};
+			window.MC_SPECIAL_COL_RULES = {};
+			window.loadSpecialAllocMap = function (list) {
+				window.MC_SPECIAL_ROW_RULES = {};
+				window.MC_SPECIAL_COL_RULES = {};
+				if (!Array.isArray(list)) return;
+				list.forEach(item => {
+					if (!item || !item.targetType || !item.targetKey) return;
+					const tType = String(item.targetType).trim().toUpperCase();
+					const tKey = String(item.targetKey).trim().toUpperCase();
+					if (tType === 'ROW') {
+						window.MC_SPECIAL_ROW_RULES[tKey] = (item.allocMode || 'BOTH').toUpperCase();
+					} else if (tType === 'COLUMN') {
+						window.MC_SPECIAL_COL_RULES[tKey] = {
+							popupEnabled: item.popupEnabled || 'N',
+							popupType: item.popupType || 'CUSTOM',
+							popupTitle: item.popupTitle || 'Field Instruction',
+							popupMessage: item.popupMessage || ''
+						};
+					}
+				});
+			};
+			window.loadSpecialAllocMap(SPECIAL_ALLOC_LIST);
 
 			if (dataType && dataType.trim().toUpperCase() === 'YES') {
 				console.log("Loading DEPARTMENTVALIDATION Functions");
@@ -17684,7 +17910,7 @@
 					if (commonDropdown) {
 						commonDropdown.querySelectorAll('.select-content label').forEach(label => {
 							const input = label.querySelector('input');
-							if (!input || input.classList.contains('select-all-cb') || input.classList.contains('select-na-cb')) return;
+							if (!input || input.classList.contains('select-all-cb') || input.classList.contains('select-na-cb') || input.classList.contains('select-calc-cb')) return;
 							const span = label.querySelector('span');
 							if (!span) return;
 							if (input.value !== 'ALL') {
@@ -17700,6 +17926,13 @@
 							const naLabel = document.createElement('label');
 							naLabel.innerHTML = `<input type="checkbox" value="Not Applicable" class="select-na-cb" style="background-color: initial;"> Not Applicable`;
 							commonContent.insertBefore(naLabel, commonContent.children[1]);
+
+							const calcOps = (DB_CALC_OPERATIONS && DB_CALC_OPERATIONS.length > 0) ? DB_CALC_OPERATIONS : ['SUM', 'MAX', 'AVG', 'MIN'];
+							calcOps.forEach((op, idx) => {
+								const calcLabel = document.createElement('label');
+								calcLabel.innerHTML = `<input type="checkbox" value="${op}" class="select-calc-cb" style="background-color: initial;"> <span>${op}</span>`;
+								commonContent.insertBefore(calcLabel, commonContent.children[2 + idx]);
+							});
 						}
 					}
 
@@ -17720,19 +17953,41 @@
 						content.className = 'select-content';
 						content.setAttribute('data-owner', wrapper.id);
 
-						const allLabel = document.createElement('label');
-						allLabel.innerHTML = `<input type="checkbox" value="ALL" class="select-all-cb" style="accent-color: #E67E00;">ALL`;
-						content.appendChild(allLabel);
+						const cellIdentifier = (input.getAttribute('data-cellname') || input.name || input.id || '').toUpperCase();
+						const rowMatch = cellIdentifier.match(/^(R\d+)_/);
+						const rowKey = rowMatch ? rowMatch[1] : '';
+						const rowAllocMode = (rowKey && window.MC_SPECIAL_ROW_RULES && window.MC_SPECIAL_ROW_RULES[rowKey])
+							? window.MC_SPECIAL_ROW_RULES[rowKey]
+							: 'BOTH';
+						const allowDept = rowAllocMode === 'DEPT' || rowAllocMode === 'BOTH';
+						const allowFunc = rowAllocMode === 'FUNC' || rowAllocMode === 'BOTH';
+
+						if (allowDept) {
+							const allLabel = document.createElement('label');
+							allLabel.innerHTML = `<input type="checkbox" value="ALL" class="select-all-cb" style="accent-color: #E67E00;">ALL`;
+							content.appendChild(allLabel);
+						}
 
 						const naLabel = document.createElement('label');
 						naLabel.innerHTML = `<input type="checkbox" value="Not Applicable" class="select-na-cb" style="accent-color: #E67E00;">Not Applicable`;
 						content.appendChild(naLabel);
 
-						backendOptions.forEach(opt => {
-							const label = document.createElement('label');
-							label.innerHTML = `<input type="checkbox" value="${opt.value}"> <span>${opt.text}</span>`;
-							content.appendChild(label);
-						});
+						if (allowFunc) {
+							const calcOps = (DB_CALC_OPERATIONS && DB_CALC_OPERATIONS.length > 0) ? DB_CALC_OPERATIONS : ['SUM', 'MAX', 'AVG', 'MIN'];
+							calcOps.forEach(op => {
+								const calcLabel = document.createElement('label');
+								calcLabel.innerHTML = `<input type="checkbox" value="${op}" class="select-calc-cb" style="accent-color: #E67E00;"> <span>${op}</span>`;
+								content.appendChild(calcLabel);
+							});
+						}
+
+						if (allowDept) {
+							backendOptions.forEach(opt => {
+								const label = document.createElement('label');
+								label.innerHTML = `<input type="checkbox" value="${opt.value}"> <span>${opt.text}</span>`;
+								content.appendChild(label);
+							});
+						}
 
 						wrapper.appendChild(btn);
 						wrapper.appendChild(content);
@@ -17740,8 +17995,9 @@
 						const savedValues = input.value.split(',').map(v => v.trim());
 						let checkCount = 0;
 						let hasNA = false;
+						let selectedCalc = null;
 
-						content.querySelectorAll('input[type="checkbox"]:not(.select-all-cb):not(.select-na-cb)').forEach(cb => {
+						content.querySelectorAll('input[type="checkbox"]:not(.select-all-cb):not(.select-na-cb):not(.select-calc-cb)').forEach(cb => {
 							if (savedValues.includes(cb.value)) {
 								cb.checked = true;
 								checkCount++;
@@ -17754,16 +18010,26 @@
 							hasNA = true;
 						}
 
-						if (checkCount === backendOptions.length && checkCount > 0 && !hasNA) {
+						content.querySelectorAll('.select-calc-cb').forEach(cb => {
+							if (savedValues.some(v => v.toUpperCase() === cb.value.toUpperCase())) {
+								cb.checked = true;
+								selectedCalc = cb.value;
+							}
+						});
+
+						if (checkCount === backendOptions.length && checkCount > 0 && !hasNA && !selectedCalc) {
 							content.querySelector('.select-all-cb').checked = true;
 						}
 
-						const dataBoxes = Array.from(content.querySelectorAll('input[type="checkbox"]:not(.select-all-cb):not(.select-na-cb):checked'));
+						const dataBoxes = Array.from(content.querySelectorAll('input[type="checkbox"]:not(.select-all-cb):not(.select-na-cb):not(.select-calc-cb):checked'));
 						const vals = dataBoxes.map(cb => cb.value);
 
 						if (hasNA) {
 							btn.innerHTML = "Not Applicable";
 							btn.title = "Not Applicable";
+						} else if (selectedCalc) {
+							btn.innerHTML = selectedCalc;
+							btn.title = selectedCalc;
 						} else if (vals.length === 0) {
 							btn.innerHTML = " --- Select --- ";
 							btn.title = "Select";
@@ -17854,7 +18120,7 @@
 
 					const commonDropdown = document.getElementById('common-dropdown');
 					if (commonDropdown) {
-						commonDropdown.querySelectorAll('.select-all-cb, .select-na-cb').forEach(cb => {
+						commonDropdown.querySelectorAll('.select-all-cb, .select-na-cb, .select-calc-cb').forEach(cb => {
 							cb.closest('label')?.remove();
 						});
 					}
@@ -17952,7 +18218,9 @@
 		function downloadData() {
 			const ReportDate = /*[[${REPORT_DATE}]]*/ '';
 			const timeperiod = /*[[${timeperiod}]]*/ '';
-			const fileName = "1.Main_RBS_MC_Bank of Baroda_Annual_Data Submission.xlsx";
+			const fileName = (String(timeperiod || '').trim().toUpperCase() === 'YEARLY')
+				? "1.Main_RBS_MC_Bank of Baroda_Annual_Data Submission.xlsx"
+				: "1.Main_RBS_MC_Bank of Baroda_Quarterly_Data Submission.xlsx";
 			const params = new URLSearchParams(window.location.search);
 			let formmode = params.get('formmode');
 			if (formmode === null) {
@@ -18209,7 +18477,9 @@
 				const ReportDate = /*[[${REPORT_DATE}]]*/ '';
 				const timeperiod = /*[[${timeperiod}]]*/ '';
 
-				let fileName = "1.Main_RBS_MC_Bank of Baroda_Annual_Data Submission.xlsx";
+				let fileName = (String(timeperiod || '').trim().toUpperCase() === 'YEARLY')
+					? "1.Main_RBS_MC_Bank of Baroda_Annual_Data Submission.xlsx"
+					: "1.Main_RBS_MC_Bank of Baroda_Quarterly_Data Submission.xlsx";
 				let formmode = new URLSearchParams(window.location.search).get('formmode') || 'bankinformation';
 
 				if (selectedSpecialValues && selectedSpecialValues.trim() !== '') {
@@ -18377,11 +18647,15 @@
 					if (!content) content = document.querySelector(`.select-content[data-owner="${dropdown.id}"]`);
 
 					if (content) {
-						const checkedBoxes = Array.from(content.querySelectorAll('input[type="checkbox"]:not(.select-all-cb):not(.select-na-cb):checked'));
-						const totalBoxes = content.querySelectorAll('input[type="checkbox"]:not(.select-all-cb):not(.select-na-cb)').length;
+						const checkedBoxes = Array.from(content.querySelectorAll('input[type="checkbox"]:not(.select-all-cb):not(.select-na-cb):not(.select-calc-cb):checked'));
+						const totalBoxes = content.querySelectorAll('input[type="checkbox"]:not(.select-all-cb):not(.select-na-cb):not(.select-calc-cb)').length;
 
 						const naCb = content.querySelector('.select-na-cb');
 						const isNaChecked = naCb && naCb.checked;
+
+						const checkedCalcs = Array.from(content.querySelectorAll('.select-calc-cb:checked'));
+						const calcValuesArray = checkedCalcs.map(cb => cb.value);
+						const calcCommaString = calcValuesArray.join(', ');
 
 						const selectedValuesArray = checkedBoxes.map(cb => cb.value);
 						const commaSeparatedString = selectedValuesArray.join(', ');
@@ -18394,6 +18668,11 @@
 							btn.innerText = "Not Applicable";
 							btn.title = "Not Applicable";
 							if (hiddenInput) hiddenInput.value = "Not Applicable";
+							if (allCb) allCb.checked = false;
+						} else if (calcValuesArray.length > 0) {
+							btn.innerText = calcCommaString;
+							btn.title = calcCommaString;
+							if (hiddenInput) hiddenInput.value = (calcValuesArray.length === 1) ? calcValuesArray[0] : calcCommaString;
 							if (allCb) allCb.checked = false;
 						} else if (selectedValuesArray.length === 0) {
 							btn.innerText = " --- Select --- ";
@@ -18427,27 +18706,42 @@
 
 						const isAllCb = e.target.classList.contains('select-all-cb');
 						const isNaCb = e.target.classList.contains('select-na-cb');
+						const isCalcCb = e.target.classList.contains('select-calc-cb');
 						const isChecked = e.target.checked;
 
 						if (isAllCb && isChecked) {
 							content.querySelectorAll('input[type="checkbox"]:not(.select-all-cb)').forEach(cb => {
-								if (cb.classList.contains('select-na-cb')) {
+								if (cb.classList.contains('select-na-cb') || cb.classList.contains('select-calc-cb')) {
 									cb.checked = false;
 								} else {
 									cb.checked = true;
 								}
 							});
 						} else if (isAllCb && !isChecked) {
-							content.querySelectorAll('input[type="checkbox"]:not(.select-all-cb):not(.select-na-cb)').forEach(cb => {
+							content.querySelectorAll('input[type="checkbox"]:not(.select-all-cb):not(.select-na-cb):not(.select-calc-cb)').forEach(cb => {
 								cb.checked = false;
 							});
 						} else if (isNaCb && isChecked) {
 							content.querySelectorAll('input[type="checkbox"]:not(.select-na-cb)').forEach(cb => {
 								cb.checked = false;
 							});
-						} else if (!isAllCb && !isNaCb && isChecked) {
+						} else if (isCalcCb && isChecked) {
+							content.querySelectorAll('.select-calc-cb').forEach(cb => {
+								if (cb !== e.target) cb.checked = false;
+							});
 							const naCb = content.querySelector('.select-na-cb');
 							if (naCb) naCb.checked = false;
+							const allCb = content.querySelector('.select-all-cb');
+							if (allCb) allCb.checked = false;
+							content.querySelectorAll('input[type="checkbox"]:not(.select-all-cb):not(.select-na-cb):not(.select-calc-cb)').forEach(cb => {
+								cb.checked = false;
+							});
+						} else if (!isAllCb && !isNaCb && !isCalcCb && isChecked) {
+							const naCb = content.querySelector('.select-na-cb');
+							if (naCb) naCb.checked = false;
+							content.querySelectorAll('.select-calc-cb').forEach(cb => {
+								cb.checked = false;
+							});
 						}
 
 						if (dropdown.id === 'common-dropdown') {
@@ -18463,11 +18757,11 @@
 									if (cellContent) {
 										if (isAllCb && isChecked) {
 											cellContent.querySelectorAll('input[type="checkbox"]:not(.select-all-cb)').forEach(cb => {
-												if (cb.classList.contains('select-na-cb')) cb.checked = false;
+												if (cb.classList.contains('select-na-cb') || cb.classList.contains('select-calc-cb')) cb.checked = false;
 												else cb.checked = true;
 											});
 										} else if (isAllCb && !isChecked) {
-											cellContent.querySelectorAll('input[type="checkbox"]:not(.select-all-cb):not(.select-na-cb)').forEach(cb => cb.checked = false);
+											cellContent.querySelectorAll('input[type="checkbox"]:not(.select-all-cb):not(.select-na-cb):not(.select-calc-cb)').forEach(cb => cb.checked = false);
 										} else if (isNaCb && isChecked) {
 											cellContent.querySelectorAll('input[type="checkbox"]:not(.select-na-cb)').forEach(cb => cb.checked = false);
 											const cellNaCb = cellContent.querySelector('.select-na-cb');
@@ -18475,6 +18769,14 @@
 										} else if (isNaCb && !isChecked) {
 											const cellNaCb = cellContent.querySelector('.select-na-cb');
 											if (cellNaCb) cellNaCb.checked = false;
+										} else if (isCalcCb && isChecked) {
+											cellContent.querySelectorAll('input[type="checkbox"]:not(.select-calc-cb)').forEach(cb => cb.checked = false);
+											cellContent.querySelectorAll('.select-calc-cb').forEach(cb => {
+												cb.checked = (cb.value === valueChanged);
+											});
+										} else if (isCalcCb && !isChecked) {
+											const cellCalcCb = cellContent.querySelector(`.select-calc-cb[value="${valueChanged}"]`);
+											if (cellCalcCb) cellCalcCb.checked = false;
 										} else {
 											const cellCheckbox = cellContent.querySelector(`input[value="${valueChanged}"]`);
 											if (cellCheckbox) cellCheckbox.checked = isChecked;
@@ -18482,6 +18784,7 @@
 											if (isChecked) {
 												const cellNaCb = cellContent.querySelector('.select-na-cb');
 												if (cellNaCb) cellNaCb.checked = false;
+												cellContent.querySelectorAll('.select-calc-cb').forEach(cb => cb.checked = false);
 											}
 										}
 										updateDropdownUI(cellDropdown);
@@ -18699,6 +19002,9 @@
 			const MAX_FILES = 10;
 			let currentFileCount = 0;
 			let currentlyPreviewedInput = null;
+			let currentPreviewId = null;
+			let currentPreviewFileIndex = 1;
+			let currentPreviewFileName = '';
 			let lastMonthValueForVariance = null;
 
 			const fileWrapper = document.getElementById('dynamic-file-wrapper');
@@ -18964,6 +19270,16 @@
 				previewBtn.style.display = 'none';
 				previewBtn.style.flexShrink = '0';
 
+				const downloadBtn = document.createElement('button');
+				downloadBtn.type = 'button';
+				downloadBtn.className = 'preview-btn row-download-btn';
+				downloadBtn.style.padding = '2px 8px';
+				downloadBtn.style.fontSize = '14px';
+				downloadBtn.title = 'Download Document';
+				downloadBtn.innerHTML = '<i class="fa fa-download"></i>';
+				downloadBtn.style.display = 'none';
+				downloadBtn.style.flexShrink = '0';
+
 				const removeBtn = document.createElement('button');
 				removeBtn.type = 'button';
 				removeBtn.className = 'file-remove-btn';
@@ -18990,6 +19306,7 @@
 						}
 
 						previewBtn.style.display = 'inline-block';
+						downloadBtn.style.display = 'inline-block';
 						removeBtn.style.display = 'inline-block';
 
 						previewBtn.onclick = function (e) {
@@ -19025,7 +19342,30 @@
 				newRow.appendChild(fileInput);
 				newRow.appendChild(chooseFileBtn);
 				newRow.appendChild(nameWrapper);
+				downloadBtn.onclick = function (e) {
+					e.preventDefault();
+					if (fileInput.files && fileInput.files.length > 0) {
+						const localFile = fileInput.files[0];
+						const blobUrl = URL.createObjectURL(localFile);
+						const a = document.createElement('a');
+						a.href = blobUrl;
+						a.download = localFile.name || "document";
+						document.body.appendChild(a);
+						a.click();
+						document.body.removeChild(a);
+						setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+						return;
+					}
+					const recId = newRow.dataset.savedRecordId || currentPreviewId;
+					const fIdx = newRow.dataset.savedIndex;
+					const fName = newRow.dataset.savedName;
+					if (recId && fIdx) {
+						downloadDocumentFile(recId, fIdx, fName);
+					}
+				};
+
 				newRow.appendChild(previewBtn);
+				newRow.appendChild(downloadBtn);
 				newRow.appendChild(removeBtn);
 				ccaFileWrapper.appendChild(newRow);
 
@@ -19043,6 +19383,105 @@
 			}
 
 			if (closePreviewBtn) closePreviewBtn.addEventListener('click', closePreview);
+
+			let isPreviewDownloading = false;
+			function downloadDocumentFile(exactId, fileIndex, fileName) {
+				if (isPreviewDownloading) return;
+				if (!exactId) {
+					alert("No document is available to download.");
+					return;
+				}
+				isPreviewDownloading = true;
+				fetch(`./downloadpreview?id=${encodeURIComponent(exactId)}&fileIndex=${encodeURIComponent(fileIndex || 1)}`)
+					.then(res => {
+						if (!res.ok) throw new Error("Download failed");
+						const disposition = res.headers.get('content-disposition');
+						let downloadName = fileName || "document";
+						if (disposition && disposition.indexOf('filename=') !== -1) {
+							const matches = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/.exec(disposition);
+							if (matches != null && matches[1]) {
+								downloadName = matches[1].replace(/['"]/g, '');
+							}
+						}
+						return res.blob().then(blob => ({ blob, downloadName }));
+					})
+					.then(({ blob, downloadName }) => {
+						const blobUrl = URL.createObjectURL(blob);
+						const a = document.createElement('a');
+						a.href = blobUrl;
+						a.download = downloadName;
+						document.body.appendChild(a);
+						a.click();
+						document.body.removeChild(a);
+						setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+					})
+					.catch(err => {
+						console.error("Error downloading document:", err);
+						alert("Failed to download document. Please try again.");
+					})
+					.finally(() => {
+						isPreviewDownloading = false;
+					});
+			}
+			window.downloadDocumentFile = downloadDocumentFile;
+			function downloadPreview() {
+				if (isPreviewDownloading) return;
+				if (currentlyPreviewedInput && currentlyPreviewedInput.files && currentlyPreviewedInput.files.length > 0) {
+					const localFile = currentlyPreviewedInput.files[0];
+					const blobUrl = URL.createObjectURL(localFile);
+					const a = document.createElement('a');
+					a.href = blobUrl;
+					a.download = localFile.name || "document";
+					document.body.appendChild(a);
+					a.click();
+					document.body.removeChild(a);
+					setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+					return;
+				}
+
+				const exactId = currentPreviewId;
+				const fileIndex = currentPreviewFileIndex || 1;
+				const fileName = currentPreviewFileName || "document";
+
+				if (!exactId) {
+					alert("No document is available to download.");
+					return;
+				}
+
+				isPreviewDownloading = true;
+				fetch(`./downloadpreview?id=${encodeURIComponent(exactId)}&fileIndex=${encodeURIComponent(fileIndex)}`)
+					.then(res => {
+						if (!res.ok) throw new Error("Download failed");
+						const disposition = res.headers.get('content-disposition');
+						let downloadName = fileName;
+						if (disposition && disposition.indexOf('filename=') !== -1) {
+							const matches = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/.exec(disposition);
+							if (matches != null && matches[1]) {
+								downloadName = matches[1].replace(/['"]/g, '');
+							}
+						}
+						return res.blob().then(blob => ({ blob, downloadName }));
+					})
+					.then(({ blob, downloadName }) => {
+						const blobUrl = URL.createObjectURL(blob);
+						const a = document.createElement('a');
+						a.href = blobUrl;
+						a.download = downloadName;
+						document.body.appendChild(a);
+						a.click();
+						document.body.removeChild(a);
+						setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+					})
+					.catch(err => {
+						console.error("Error downloading document:", err);
+						alert("Failed to download document. Please try again.");
+					})
+					.finally(() => {
+						isPreviewDownloading = false;
+					});
+			}
+
+			window.downloadPreview = downloadPreview;
 
 			function applyZoom() {
 				if (zoomLevelTxt) zoomLevelTxt.innerText = Math.round(currentZoom * 100) + '%';
@@ -19187,6 +19626,16 @@
 				previewBtn.style.display = 'none';
 				previewBtn.style.flexShrink = '0';
 
+				const downloadBtn = document.createElement('button');
+				downloadBtn.type = 'button';
+				downloadBtn.className = 'preview-btn row-download-btn';
+				downloadBtn.style.padding = '2px 8px';
+				downloadBtn.style.fontSize = '14px';
+				downloadBtn.title = 'Download Document';
+				downloadBtn.innerHTML = '<i class="fa fa-download"></i>';
+				downloadBtn.style.display = 'none';
+				downloadBtn.style.flexShrink = '0';
+
 				const removeBtn = document.createElement('button');
 				removeBtn.type = 'button';
 				removeBtn.className = 'file-remove-btn';
@@ -19241,6 +19690,7 @@
 						fileNameDisplay.style.display = 'flex';
 						fileNameDisplay.innerHTML = `<span>📄</span> ${selectedFile.name}`;
 						previewBtn.style.display = 'inline-block';
+						downloadBtn.style.display = 'inline-block';
 						removeBtn.style.display = 'inline-block';
 
 						previewBtn.onclick = function (e) {
@@ -19258,10 +19708,33 @@
 						chooseFileBtn.style.display = 'flex';
 						fileNameDisplay.style.display = 'none';
 						previewBtn.style.display = 'none';
+						downloadBtn.style.display = 'none';
 						if (currentlyPreviewedInput === fileInput) closePreview();
 						evaluateSingleRowState();
 					}
 				});
+
+				downloadBtn.onclick = function (e) {
+					e.preventDefault();
+					if (fileInput.files && fileInput.files.length > 0) {
+						const localFile = fileInput.files[0];
+						const blobUrl = URL.createObjectURL(localFile);
+						const a = document.createElement('a');
+						a.href = blobUrl;
+						a.download = localFile.name || "document";
+						document.body.appendChild(a);
+						a.click();
+						document.body.removeChild(a);
+						setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+						return;
+					}
+					const recId = newRow.dataset.savedRecordId || currentPreviewId;
+					const fIdx = newRow.dataset.savedIndex;
+					const fName = newRow.dataset.savedName;
+					if (recId && fIdx) {
+						downloadDocumentFile(recId, fIdx, fName);
+					}
+				};
 
 				previewBtn.addEventListener('click', function (e) {
 					if (fileInput.files && fileInput.files.length > 0) {
@@ -19279,6 +19752,7 @@
 						chooseFileBtn.style.display = 'flex';
 						fileNameDisplay.style.display = 'none';
 						previewBtn.style.display = 'none';
+						downloadBtn.style.display = 'none';
 						removeBtn.style.display = 'none';
 					} else {
 						newRow.classList.add('removing');
@@ -19290,6 +19764,7 @@
 				newRow.appendChild(chooseFileBtn);
 				newRow.appendChild(fileNameDisplay);
 				newRow.appendChild(previewBtn);
+				newRow.appendChild(downloadBtn);
 				newRow.appendChild(removeBtn);
 				fileWrapper.appendChild(newRow);
 
@@ -19334,7 +19809,7 @@
 			});
 
 
-			if (deptValidation !== 'YES') {
+			if (deptValidation !== 'YES' && !window.MC_SPECIAL_ALLOC_MODE) {
 				currentEditingInput = null;
 				currentRowCol2Value = "";
 
@@ -19492,55 +19967,68 @@
 					return checkCfg(ptReportData1) || checkCfg(ptReportData2);
 				};
 
-				function isNoCalcColumn(cellName, mode) {
-					if (!cellName) return false;
-					const name = cellName.toUpperCase();
-					if (mode === 'complaints') {
-						return name === 'R22_AVG_TME_RES_COM' || name.endsWith('AVG_TME_RES_COM') || name.includes('AVG_TME_RES_COM');
-					}
-					if (mode === 'retailproducts') {
-						const disabledSuffixes = [
-							'AVG_TME_LWRSK',
-							'AVG_NO_LOAN',
-							'AVG_NO_LWRSK_SME',
-							'AVG_NO_DYS_SME',
-							'AVG_TME_REPAY',
-							'AVG_TME_CLSACC',
-							'AVG_DAY_NLL',
-							'AVG_NOD_LOWRSK',
-							'NO_LANG_VOICE'
-						];
-						return disabledSuffixes.some(s => name === s || name.endsWith('_' + s) || name.includes(s));
-					}
-					if (mode === 'trainings') {
-						const disabledSuffixes = [
-							'NO_TRA_SNR_SPT',
-							'NO_CON_MRK_FRD'
-						];
-						return disabledSuffixes.some(s => name === s || name.endsWith('_' + s) || name.includes(s));
-					}
-					if (mode === 'additionalinformation') {
-						const disabledSuffixes = [
-							'PER_COMPDIGI_WEB',
-							'PER_COM_TRADCALL',
-							'PROF_MARG_PORTFOLIO',
-							'TOT_RET_ASET_PREV',
-							'TOT_BRAN_PREV',
-							'TOT_WEB_MOB_VIRT'
-						];
-						return disabledSuffixes.some(s => name === s || name.endsWith('_' + s) || name.includes(s));
-					}
-					return false;
-				}
+				const DB_CALC_OPERATIONS = /*[[${funcList}]]*/['SUM', 'MAX', 'AVG', 'MIN'];
+				const CALC_OPERATIONS = (DB_CALC_OPERATIONS && DB_CALC_OPERATIONS.length > 0) ? DB_CALC_OPERATIONS : ['SUM', 'MAX', 'AVG', 'MIN'];
 
-				function isMaxCalcColumn(cellName, mode) {
-					if (!cellName) return false;
-					const name = cellName.toUpperCase();
-					if (mode === 'retailproducts') {
-						return name === 'R22_HIG_PER_PROD_CAT' || name.endsWith('HIG_PER_PROD_CAT') || name.includes('HIG_PER_PROD_CAT');
-					}
-					return false;
-				}
+				const getCellConfiguredOperation = (cellOrName) => {
+					if (!cellOrName) return null;
+					const keysToTest = (typeof cellOrName === 'string')
+						? [cellOrName]
+						: [cellOrName.getAttribute ? cellOrName.getAttribute('data-cellname') : null, cellOrName.name, cellOrName.id].filter(Boolean);
+
+					const checkCfg = (cfg) => {
+						if (!cfg) return null;
+						for (const key of keysToTest) {
+							const clean = key.trim().toLowerCase();
+							const actualKey = Object.keys(cfg).find(k => k.trim().toLowerCase() === clean);
+							if (actualKey && cfg[actualKey]) {
+								const rawVal = String(cfg[actualKey]).trim().toUpperCase();
+								const parts = rawVal.split(',').map(s => s.trim().toUpperCase());
+								const matchedOp = CALC_OPERATIONS.find(op => parts.includes(op));
+								if (matchedOp) {
+									return matchedOp;
+								}
+							}
+						}
+						return null;
+					};
+					return checkCfg(ptReportData1) || checkCfg(ptReportData2);
+				};
+
+				const isCellNameAllocatedToDepartment = (cellOrName) => {
+					if (!cellOrName) return false;
+					const keysToTest = (typeof cellOrName === 'string')
+						? [cellOrName]
+						: [cellOrName.getAttribute ? cellOrName.getAttribute('data-cellname') : null, cellOrName.name, cellOrName.id].filter(Boolean);
+
+					const checkCfg = (cfg) => {
+						if (!cfg) return false;
+						for (const key of keysToTest) {
+							const clean = key.trim().toLowerCase();
+							const actualKey = Object.keys(cfg).find(k => k.trim().toLowerCase() === clean);
+							if (actualKey && cfg[actualKey]) {
+								const rawVal = String(cfg[actualKey]).trim().toUpperCase();
+								const tokens = rawVal.split(',').map(s => s.trim().toUpperCase());
+								const hasDept = tokens.some(t => t !== '' && t !== '-' && !t.includes('NOT APPLICABLE') && t !== 'NA' && t !== 'N/A' && !CALC_OPERATIONS.includes(t));
+								if (hasDept) {
+									return true;
+								}
+							}
+						}
+						return false;
+					};
+					return checkCfg(ptReportData1) || checkCfg(ptReportData2);
+				};
+
+				const isCellAllocatedToDepartment = (element) => {
+					if (!element) return false;
+					const keysToTest = [
+						element.getAttribute ? element.getAttribute('data-cellname') : null,
+						element.name,
+						element.id
+					].filter(Boolean);
+					return keysToTest.some(k => isCellNameAllocatedToDepartment(k));
+				};
 
 				function calculateColumnTotal(totalInput) {
 					if (!totalInput || !totalInput._childInputs) return;
@@ -19548,98 +20036,105 @@
 					const totalCellName = (totalInput.getAttribute('data-cellname') || totalInput.name || totalInput.id || '').toUpperCase();
 
 					/*
-					 * =========================================================================================
-					 * 1. DISABLED TOTAL CALCULATION COLUMNS:
-					 * For specific tables/columns, total calculation is disabled and forced to show "0".
-					 * - Table 3 (complaints): R22_AVG_TME_RES_COM
-					 * - Table 4 (retailproducts): R22_AVG_TME_LWRSK, R22_AVG_NO_LOAN, R22_AVG_NO_LWRSK_SME,
-					 *   R22_AVG_NO_DYS_SME, R22_AVG_TME_REPAY, R22_AVG_TME_CLSACC, R22_AVG_DAY_NLL,
-					 *   R22_AVG_NOD_LOWRSK, R22_NO_LANG_VOICE
-					 * - Table 6 (trainings): R12_NO_TRA_SNR_SPT, R12_NO_CON_MRK_FRD
-					 * - Table 7 (additionalinformation): R23_PER_COMPDIGI_WEB, R23_PER_COM_TRADCALL,
-					 *   R23_PROF_MARG_PORTFOLIO, R23_TOT_RET_ASET_PREV, R23_TOT_BRAN_PREV, R23_TOT_WEB_MOB_VIRT
-					 * =========================================================================================
+					 * Total-row cells are always auto-calculated, even when the cell is configured
+					 * as Not Applicable in the allocation master (it is no longer forced to "Not Applicable").
 					 */
-					if (isNoCalcColumn(totalCellName, formMode)) {
+
+					/*
+					 * If the total cell is allocated to any department, it is treated as a normal non-calculated cell.
+					 * Auto-calculation is skipped to preserve manual user inputs.
+					 */
+					if (totalInput.dataset.deptAllocated === "true" || isCellAllocatedToDepartment(totalInput) || isCellNameAllocatedToDepartment(totalCellName)) {
 						return;
 					}
 
-					/*
-					 * =========================================================================================
-					 * 2. MAXIMUM VALUE CALCULATION COLUMN:
-					 * Table 4 (retailproducts): R22_HIG_PER_PROD_CAT
-					 * Analyzes the entire column and displays the MAXIMUM value instead of SUM.
-					 * =========================================================================================
-					 */
-					if (isMaxCalcColumn(totalCellName, formMode)) {
-						let maxVal = null;
-						let allNA = true;
-						let hasPercent = false;
+					const op = getCellConfiguredOperation(totalInput) || 'SUM';
 
-						totalInput._childInputs.forEach(child => {
-							const rawVal = (child.value !== undefined ? child.value : child.innerText || '').trim();
-							if (rawVal !== '' && rawVal !== '-' && rawVal.toLowerCase() !== 'not applicable' && rawVal.toLowerCase() !== 'not available') {
-								allNA = false;
-								if (rawVal.includes('%')) hasPercent = true;
-								const cleanVal = rawVal.replace(/,/g, '').replace(/%/g, '').trim();
-								const num = parseFloat(cleanVal);
-								if (!isNaN(num)) {
-									if (maxVal === null || num > maxVal) {
-										maxVal = num;
-									}
-								}
-							} else if (rawVal === '') {
-								allNA = false;
-							}
-						});
-
-						let formattedMax = "0";
-						if (maxVal !== null) {
-							const rounded = Number(maxVal.toFixed(2));
-							formattedMax = Number.isInteger(rounded) ? String(rounded) : maxVal.toFixed(2);
-							if (hasPercent) {
-								formattedMax += "%";
-							}
-						} else if (allNA && totalInput._childInputs.length > 0) {
-							formattedMax = "Not Applicable";
-						}
-						totalInput.value = formattedMax;
-						return;
-					}
-
-					/*
-					 * =========================================================================================
-					 * 3. DEFAULT SUM CALCULATION:
-					 * Standard sum calculation across all child inputs.
-					 * =========================================================================================
-					 */
 					let sum = 0;
-					let hasNumeric = false;
-					let allNA = true;
+					let count = 0;
+					let maxVal = null;
+					let minVal = null;
+					let numbers = [];
+					let hasPercent = false;
+					let naCount = 0;
+					let navCount = 0;
+					let dashCount = 0;
+					const totalChildren = totalInput._childInputs.length;
 
 					totalInput._childInputs.forEach(child => {
 						const rawVal = (child.value !== undefined ? child.value : child.innerText || '').trim();
-						if (rawVal !== '' && rawVal !== '-' && rawVal.toLowerCase() !== 'not applicable' && rawVal.toLowerCase() !== 'not available') {
-							allNA = false;
-							const cleanVal = rawVal.replace(/,/g, '').trim();
+						const lowerVal = rawVal.toLowerCase();
+
+						if (lowerVal === 'not applicable') {
+							naCount++;
+						} else if (lowerVal === 'not available') {
+							navCount++;
+						} else if (rawVal === '-') {
+							dashCount++;
+						} else if (rawVal !== '') {
+							if (rawVal.includes('%')) hasPercent = true;
+							const cleanVal = rawVal.replace(/,/g, '').replace(/%/g, '').trim();
 							const num = parseFloat(cleanVal);
 							if (!isNaN(num)) {
+								numbers.push(num);
 								sum += num;
-								hasNumeric = true;
+								count++;
+								if (maxVal === null || num > maxVal) {
+									maxVal = num;
+								}
+								if (minVal === null || num < minVal) {
+									minVal = num;
+								}
 							}
-						} else if (rawVal === '') {
-							allNA = false;
 						}
 					});
 
-					let formattedSum = "0";
-					if (hasNumeric) {
-						const rounded = Number(sum.toFixed(2));
-						formattedSum = Number.isInteger(rounded) ? String(rounded) : sum.toFixed(2);
-					} else if (allNA && totalInput._childInputs.length > 0) {
-						formattedSum = "Not Applicable";
+					let formattedVal = "0";
+					if (count > 0) {
+						let resultNum = 0;
+						if (op === 'MAX') {
+							resultNum = maxVal;
+						} else if (op === 'MIN') {
+							resultNum = minVal;
+						} else if (op === 'AVG') {
+							resultNum = sum / count;
+						} else if (op === 'COUNT') {
+							resultNum = count;
+						} else if (op === 'MEDIAN') {
+							if (numbers.length > 0) {
+								numbers.sort((a, b) => a - b);
+								const mid = Math.floor(numbers.length / 2);
+								resultNum = (numbers.length % 2 !== 0) ? numbers[mid] : (numbers[mid - 1] + numbers[mid]) / 2;
+							} else {
+								resultNum = 0;
+							}
+						} else {
+							resultNum = sum;
+						}
+						const rounded = Number(resultNum.toFixed(2));
+						formattedVal = Number.isInteger(rounded) ? String(rounded) : resultNum.toFixed(2);
+						if (hasPercent) {
+							formattedVal += "%";
+						}
+					} else if (totalChildren > 0) {
+						if (navCount > 0) {
+							formattedVal = "Not Available";
+						} else if (naCount > 0) {
+							formattedVal = "Not Applicable";
+						}
 					}
-					totalInput.value = formattedSum;
+					totalInput.value = formattedVal;
+					const cellId = (totalInput.getAttribute('data-cellname') || totalInput.name || totalInput.id || '').toUpperCase();
+					if (cellId) {
+						const counterpart = document.querySelector(`#mgrReportTable [name="${cellId}"], #mgrReportTable [id="${cellId}"], #mgrReportTable [data-cellname="${cellId}"]`);
+						if (counterpart && counterpart !== totalInput) {
+							if (counterpart.tagName === 'INPUT' || counterpart.tagName === 'TEXTAREA') {
+								counterpart.value = formattedVal;
+							} else {
+								counterpart.innerText = formattedVal;
+							}
+						}
+					}
 				}
 
 				function syncAutoTotalToBackend(totalInput, actionType, modifyFlagVal) {
@@ -19647,38 +20142,18 @@
 					const totalCellName = totalInput.getAttribute('data-cellname') || totalInput.name || totalInput.id;
 					if (!totalCellName) return;
 
-					if (isNoCalcColumn(totalCellName, formMode)) {
+					/*
+					 * If the total cell is allocated to any department, it is treated as a normal non-calculated cell.
+					 * Auto-syncing from child rows is skipped to avoid overwriting department maker/checker entries.
+					 */
+					if (totalInput.dataset.deptAllocated === "true" || isCellAllocatedToDepartment(totalInput) || isCellNameAllocatedToDepartment(totalCellName)) {
 						return;
 					}
 
-					let finalActionType = actionType || "";
+					// The total is never saved as Y or N from here. It stays yellow until CRO and CCO both verify it.
+					let finalActionType = "";
 
-					if (isChecker) {
-						if (actionType === 'Y') {
-							let allVerified = true;
-							if (totalInput._childInputs && totalInput._childInputs.length > 0) {
-								totalInput._childInputs.forEach(ci => {
-									const titleStr = ci.title || "";
-									if (!titleStr.includes("Verified by Checker") && !titleStr.includes("Not Applicable") && !titleStr.includes("Not Available")) {
-										allVerified = false;
-									}
-								});
-							} else {
-								allVerified = false;
-							}
-
-							if (allVerified) {
-								finalActionType = 'Y';
-							} else {
-								return;
-							}
-						} else if (actionType === 'N') {
-							finalActionType = 'N';
-						} else {
-							return;
-						}
-					}
-
+					const anyChildHasValue = !!(totalInput._childInputs && totalInput._childInputs.some(ci => ((ci.value !== undefined ? ci.value : ci.innerText) || '').trim() !== ''));
 					const fd = new FormData();
 					fd.append("formMode", formMode);
 					fd.append("reportDate", contextReportDate);
@@ -19693,7 +20168,8 @@
 					fd.append("productValue", "Total");
 
 					fd.append("verifyFlg", finalActionType);
-					fd.append("modifyFlg", modifyFlagVal || "");
+					fd.append("modifyFlg", anyChildHasValue ? "C" : "");
+					fd.append("resetExecFlags", "Y");
 					fd.append("remarks", "");
 					fd.append("timeperiod", timeperiod);
 
@@ -19701,7 +20177,7 @@
 						.then(res => {
 							if (!res.ok) {
 								console.error("Total cell save failed with status:", res.status);
-							} else if (isChecker) {
+							} else {
 								const applyInstantStyle = (bgColor, borderColor, textColor, titleTxt) => {
 									totalInput.title = titleTxt;
 									totalInput.style.color = textColor;
@@ -19723,10 +20199,8 @@
 									}
 								};
 
-								if (finalActionType === 'Y') {
-									applyInstantStyle('#5cb85c', '#4cae4c', '#ffffff', "Verified by Checker");
-								} else if (finalActionType === 'N') {
-									applyInstantStyle('#d9534f', '#d43f3a', '#ffffff', "Reverted by Checker");
+								if (anyChildHasValue) {
+									applyInstantStyle('#ffc107', '#ffc107', '#212529', "Pending CRO/CCO Verification");
 								}
 							}
 						})
@@ -19773,22 +20247,17 @@
 
 								if (r === rows.length - 1 && childInputsInCol.length > 0) {
 									const totalCellName = (inp.getAttribute('data-cellname') || inp.name || inp.id || '').toUpperCase();
-									const isNoCalc = isNoCalcColumn(totalCellName, formMode);
+									const isAllocated = isCellAllocatedToDepartment(inp) || isCellNameAllocatedToDepartment(totalCellName);
 
 									inp.dataset.isTotalCell = "true";
-									inp.dataset.autoTotal = isNoCalc ? "false" : "true";
-
-									if (isNoCalc) {
-										if (!inp.value || inp.value.trim() === '') {
-											inp.value = "0";
-										}
-									}
+									inp.dataset.autoTotal = isAllocated ? "false" : "true";
+									inp.dataset.deptAllocated = isAllocated ? "true" : "false";
 
 									if (childInputsInCol.length > 0 && !processedTotals.has(inp)) {
 										processedTotals.add(inp);
 										inp._childInputs = [...childInputsInCol];
 
-										if (!isNoCalc) {
+										if (!isAllocated) {
 											inp._childInputs.forEach(child => {
 												child._totalInputs = child._totalInputs || [];
 												if (!child._totalInputs.includes(inp)) {
@@ -19798,13 +20267,11 @@
 												child.addEventListener('change', () => calculateColumnTotal(inp));
 											});
 
-											if (!inp.value || inp.value.trim() === '') {
-												calculateColumnTotal(inp);
-											}
+											calculateColumnTotal(inp);
 										}
 									}
 									childInputsInCol = [];
-								} else if (!isCellConfiguredNA(inp)) {
+								} else {
 									childInputsInCol.push(inp);
 								}
 							}
@@ -19824,11 +20291,27 @@
 									if (counterpart.dataset.autoTotal === "true") {
 										mgrInp.dataset.autoTotal = "true";
 									}
+									if (counterpart.dataset.deptAllocated === "true") {
+										mgrInp.dataset.deptAllocated = "true";
+									}
 									mgrInp._childInputs = counterpart._childInputs;
 								}
 							}
 						});
 					}
+				}
+
+				if (formMode === 'bankinformation') {
+					document.querySelectorAll('#usertable, #regularReportTable, #mgrReportTable').forEach(table => {
+						table.querySelectorAll('.input-and-select:not(.remarks-input), .manager-verify-cell').forEach(inp => {
+							const cellName = (inp.getAttribute('data-cellname') || inp.name || inp.id || '').toUpperCase();
+							if (!cellName.includes('BANK') && !cellName.includes('PRODUCT')) {
+								inp.dataset.isTotalCell = "true";
+								inp.dataset.autoTotal = "false";
+								inp.dataset.deptAllocated = isCellAllocatedToDepartment(inp) ? "true" : "false";
+							}
+						});
+					});
 				}
 				const inputs = document.querySelectorAll('.input-and-select, .remarks-input, .manager-verify-cell');
 
@@ -19838,6 +20321,7 @@
 					const fieldName = input.getAttribute('data-cellname') || input.name || input.id;
 					const isRemarksField = input.classList.contains('remarks-input');
 					const isAutoTotal = input.dataset.autoTotal === "true";
+					const isAllocatedTotal = input.dataset.deptAllocated === "true" || (input.dataset.isTotalCell === "true" && (isCellAllocatedToDepartment(input) || isCellNameAllocatedToDepartment(fieldName)));
 
 					const hasAuthorizedChild = input._childInputs && input._childInputs.some(ci => {
 						const ciName = ci.getAttribute('data-cellname') || ci.name || ci.id;
@@ -19845,13 +20329,15 @@
 					});
 
 					const isTotalCell = input.dataset.isTotalCell === "true";
-					const isAuthorized = isManager || (isTotalCell && (isCRO || isCCO)) || isAllowed(ptReportData1, fieldName) || isAllowed(ptReportData2, fieldName) || hasAuthorizedChild;
+					const isUserAllowedDept = isAllowed(ptReportData1, fieldName) || isAllowed(ptReportData2, fieldName);
+					const canAccessViaChild = !isAllocatedTotal && isAutoTotal && hasAuthorizedChild;
+					const isAuthorized = isManager || (isTotalCell && (isCRO || isCCO)) || isUserAllowedDept || canAccessViaChild;
 
 					if (isAuthorized) {
 						if (isAutoTotal) {
 							input.style.fontWeight = '700';
 							if (!isCRO && !isCCO && !isChecker && !isManager) {
-								input.style.backgroundColor = '#e9ecef';
+								input.style.backgroundColor = '#ffffff';
 								input.style.border = '1px solid #ced4da';
 								input.style.borderRadius = '4px';
 								input.style.color = '#212529';
@@ -20128,12 +20614,15 @@
 														document.getElementById('cca-add-file-btn').click();
 														const lastRow = ccaFileWrapper.lastElementChild;
 														lastRow.dataset.savedIndex = fileMeta.index;
+														lastRow.dataset.savedName = fileMeta.name;
+														lastRow.dataset.savedRecordId = fileSource.id;
 
 														const chooseBtn = lastRow.querySelector('.custom-file-btn');
 														const nameInput = lastRow.querySelector('.cca-editable-filename');
 														const extSpan = lastRow.querySelector('.cca-file-ext');
 														const nameWrapper = nameInput.parentElement;
 														const previewBtn = lastRow.querySelector('.preview-btn');
+														const downloadBtn = lastRow.querySelector('.row-download-btn');
 														const removeBtn = lastRow.querySelector('.file-remove-btn');
 
 														chooseBtn.style.display = 'none';
@@ -20161,6 +20650,13 @@
 														}
 
 														previewBtn.style.display = 'inline-block';
+														if (downloadBtn) {
+															downloadBtn.style.display = 'inline-block';
+															downloadBtn.onclick = function (e) {
+																e.preventDefault();
+																downloadDocumentFile(fileSource.id, fileMeta.index, fileMeta.name);
+															};
+														}
 														previewBtn.onclick = function (e) {
 															e.preventDefault();
 															ccaModalDialog.classList.add('preview-active');
@@ -20445,6 +20941,9 @@
 								.then(data => {
 									if (data) {
 										const cur = data.currentRecord;
+										currentPreviewId = (cur && cur.id) ? cur.id : (data && data.id ? data.id : null);
+										currentPreviewFileIndex = 1;
+										currentPreviewFileName = cur ? (cur.fileName1 || '') : '';
 										const modFlg = cur ? (cur.modifyFlg || '') : '';
 										const verFlg = cur ? (cur.verifyFlg || '') : '';
 
@@ -20526,9 +21025,10 @@
 													} else if (verFlg === 'Y') {
 														if (verifyBtn) verifyBtn.style.display = 'none';
 														if (revertBtn) revertBtn.style.display = 'none';
+														// if (revokeBtn) revokeBtn.style.display = 'none';
 														if (globalVerifyFlg === 'Y') {
-															if (revokeBtn) revokeBtn.style.display = 'none';
 															statusMsg.innerText = 'Manager Approved. Record is Locked.';
+															if (revokeBtn) revokeBtn.style.display = 'none';
 														} else {
 															if (revokeBtn) revokeBtn.style.display = 'inline-block';
 															statusMsg.innerText = 'You have Verified this record.';
@@ -20851,10 +21351,13 @@
 													document.getElementById('add-file-btn').click();
 													const lastRow = fileWrapper.lastElementChild;
 													lastRow.dataset.savedIndex = fileMeta.index;
+													lastRow.dataset.savedName = fileMeta.name;
+													lastRow.dataset.savedRecordId = fileSource.id;
 
 													const chooseBtn = lastRow.querySelector('.custom-file-btn');
 													const nameDisplay = lastRow.querySelector('.file-name-display');
 													const previewBtn = lastRow.querySelector('.preview-btn');
+													const downloadBtn = lastRow.querySelector('.row-download-btn');
 													const removeBtn = lastRow.querySelector('.file-remove-btn');
 
 													chooseBtn.style.display = 'none';
@@ -20867,9 +21370,20 @@
 														removeBtn.style.display = 'inline-block';
 													}
 													previewBtn.style.display = 'inline-block';
+													if (downloadBtn) {
+														downloadBtn.style.display = 'inline-block';
+														downloadBtn.onclick = function (e) {
+															e.preventDefault();
+															downloadDocumentFile(fileSource.id, fileMeta.index, fileMeta.name);
+														};
+													}
 
 													previewBtn.onclick = function (e) {
 														e.preventDefault();
+														currentlyPreviewedInput = null;
+														currentPreviewId = fileSource.id;
+														currentPreviewFileIndex = fileMeta.index;
+														currentPreviewFileName = fileMeta.name;
 														modalDialog.classList.add('preview-active');
 														previewWindow.style.alignItems = 'center';
 														previewWindow.style.justifyContent = 'center';
@@ -21030,9 +21544,10 @@
 							inputsInCell.forEach(input => {
 								const fieldName = input.getAttribute('data-cellname') || input.name || input.id;
 								const isAutoTotal = input.dataset.autoTotal === "true";
-								const isAuthorized = isManager || isAllowed(ptReportData1, fieldName) || isAllowed(ptReportData2, fieldName) || (isAutoTotal
-									? (input._childInputs && input._childInputs.some(ci => isAllowed(ptReportData1, ci.getAttribute('data-cellname') || ci.name || ci.id) || isAllowed(ptReportData2, ci.getAttribute('data-cellname') || ci.name || ci.id)))
-									: false);
+								const isAllocatedTotal = input.dataset.deptAllocated === "true" || (input.dataset.isTotalCell === "true" && (isCellAllocatedToDepartment(input) || isCellNameAllocatedToDepartment(fieldName)));
+								const isUserAllowedDept = isAllowed(ptReportData1, fieldName) || isAllowed(ptReportData2, fieldName);
+								const canAccessViaChild = !isAllocatedTotal && isAutoTotal && (input._childInputs && input._childInputs.some(ci => isAllowed(ptReportData1, ci.getAttribute('data-cellname') || ci.name || ci.id) || isAllowed(ptReportData2, ci.getAttribute('data-cellname') || ci.name || ci.id)));
+								const isAuthorized = isManager || (input.dataset.isTotalCell === "true" && (isCRO || isCCO)) || isUserAllowedDept || canAccessViaChild;
 								if (isAuthorized) {
 									cellHasAuth = true;
 									// console.warn(`KEEPING COLUMN ${info.startCol} ALIVE: Department is authorized for field [${fieldName}]`);
@@ -21191,9 +21706,11 @@
 						totalInputs.forEach(inp => {
 							const totalCellName = inp.getAttribute('data-cellname') || inp.name || inp.id;
 
-							if (!totalCellName || isNoCalcColumn(totalCellName, formMode)) return;
+							if (!totalCellName) return;
+
 
 							calculateColumnTotal(inp);
+							if (!(inp._childInputs && inp._childInputs.some(ci => ((ci.value !== undefined ? ci.value : ci.innerText) || '').trim() !== ''))) return;
 
 							const fd = new FormData();
 							fd.append("formMode", formMode);
@@ -21250,6 +21767,20 @@
 					const remarksVal = document.getElementById('modal-remarks-val') ? document.getElementById('modal-remarks-val').value.trim() : "";
 
 					let finalDataValue = document.getElementById('modal-input-val').value.trim();
+					if (typeof isNegativeNumericValue === 'function' && (finalDataValue.includes('-') || isNegativeNumericValue(finalDataValue))) {
+						const valEl = document.getElementById('modal-input-val');
+						if (valEl) {
+							const fallback = (valEl.dataset && valEl.dataset.prevValidValue !== undefined && !isNegativeNumericValue(valEl.dataset.prevValidValue))
+								? valEl.dataset.prevValidValue
+								: "0";
+							valEl.value = fallback;
+							valEl.dispatchEvent(new Event('input'));
+						}
+						if (typeof showNegativeValuePopup === 'function') {
+							showNegativeValuePopup(valEl);
+						}
+						return;
+					}
 					if (finalDataValue === "") {
 						finalDataValue = "0";
 					}
@@ -21567,7 +22098,7 @@
 					let currentVal = this.value;
 
 					if (currentVal !== "Not Applicable" && currentVal !== "Not Available") {
-						const numericRegex = /^-?\d*\.?\d*$/;
+						const numericRegex = /^\d*\.?\d*$/;
 						if (numericRegex.test(currentVal)) {
 							lastValidValue = currentVal;
 						} else {
@@ -21593,6 +22124,512 @@
 				});
 			}
 
+			let negPopupTargetEl = null;
+
+			function showNegativeValuePopup(targetEl) {
+				const overlay = document.getElementById('negativeValueAlertOverlay');
+				const okBtn = document.getElementById('negValAlertOkBtn');
+				negPopupTargetEl = targetEl || null;
+				if (!overlay) return;
+				overlay.style.display = 'flex';
+				if (okBtn) {
+					setTimeout(() => okBtn.focus(), 0);
+				}
+			}
+
+			function closeNegativeValuePopup() {
+				const overlay = document.getElementById('negativeValueAlertOverlay');
+				if (overlay) overlay.style.display = 'none';
+				const el = negPopupTargetEl;
+				negPopupTargetEl = null;
+				if (el) {
+					setTimeout(() => {
+						el.focus();
+						if (typeof el.select === 'function') el.select();
+						delete el.dataset.negValidating;
+					}, 0);
+				}
+			}
+
+			(function initNegativeValuePopup() {
+				const overlay = document.getElementById('negativeValueAlertOverlay');
+				const okBtn = document.getElementById('negValAlertOkBtn');
+				const closeBtn = document.getElementById('negValAlertCloseBtn');
+				if (okBtn) okBtn.addEventListener('click', closeNegativeValuePopup);
+				if (closeBtn) closeBtn.addEventListener('click', closeNegativeValuePopup);
+				if (overlay) {
+					overlay.addEventListener('click', function (e) {
+						if (e.target === overlay) closeNegativeValuePopup();
+					});
+				}
+				document.addEventListener('keydown', function (e) {
+					if (overlay && overlay.style.display === 'flex' && (e.key === 'Enter' || e.key === 'Escape')) {
+						e.preventDefault();
+						e.stopPropagation();
+						closeNegativeValuePopup();
+					}
+				}, true);
+			})();
+
+			let specialAllocPopupTargetEl = null;
+
+			function showSpecialAllocationPopup(title, message, targetEl, variant) {
+				const overlay = document.getElementById('specialAllocAlertOverlay');
+				const titleEl = document.getElementById('specialAllocAlertTitle');
+				const msgEl = document.getElementById('specialAllocAlertMsg');
+				const iconWrap = document.getElementById('specialAllocAlertIconWrap');
+				const okBtn = document.getElementById('specialAllocAlertOkBtn');
+				if (!overlay || !message) return;
+				specialAllocPopupTargetEl = targetEl || null;
+				const mode = variant || 'info';
+				if (titleEl) {
+					const headerIcon = mode === 'success' ? 'fa-check-circle' : (mode === 'error' ? 'fa-exclamation-triangle' : 'fa-info-circle');
+					titleEl.innerHTML = '<i class="fa ' + headerIcon + '" style="margin-right: 8px;"></i>' + (title || 'Field Instruction');
+				}
+				if (iconWrap) {
+					if (mode === 'success') {
+						iconWrap.style.background = '#d4edda';
+						iconWrap.style.color = '#155724';
+						iconWrap.innerHTML = '<i class="fa fa-check"></i>';
+					} else if (mode === 'error') {
+						iconWrap.style.background = '#f8d7da';
+						iconWrap.style.color = '#721c24';
+						iconWrap.innerHTML = '<i class="fa fa-times"></i>';
+					} else {
+						iconWrap.style.background = '#e8f4fd';
+						iconWrap.style.color = '#0c5460';
+						iconWrap.innerHTML = '<i class="fa fa-info"></i>';
+					}
+				}
+				if (msgEl) {
+					msgEl.textContent = message;
+				}
+				overlay.style.display = 'flex';
+				if (okBtn) {
+					setTimeout(() => okBtn.focus(), 0);
+				}
+			}
+
+			function closeSpecialAllocationPopup() {
+				const overlay = document.getElementById('specialAllocAlertOverlay');
+				if (overlay) overlay.style.display = 'none';
+				const el = specialAllocPopupTargetEl;
+				specialAllocPopupTargetEl = null;
+				if (el && !el.readOnly && !el.disabled) {
+					setTimeout(() => {
+						el.focus();
+						if (typeof el.select === 'function') el.select();
+					}, 0);
+				}
+			}
+
+			(function initSpecialAllocationPopup() {
+				const overlay = document.getElementById('specialAllocAlertOverlay');
+				const okBtn = document.getElementById('specialAllocAlertOkBtn');
+				const closeBtn = document.getElementById('specialAllocAlertCloseBtn');
+				if (okBtn) okBtn.addEventListener('click', closeSpecialAllocationPopup);
+				if (closeBtn) closeBtn.addEventListener('click', closeSpecialAllocationPopup);
+				if (overlay) {
+					overlay.addEventListener('click', function (e) {
+						if (e.target === overlay) closeSpecialAllocationPopup();
+					});
+				}
+				document.addEventListener('keydown', function (e) {
+					if (overlay && overlay.style.display === 'flex' && (e.key === 'Enter' || e.key === 'Escape')) {
+						e.preventDefault();
+						e.stopPropagation();
+						closeSpecialAllocationPopup();
+					}
+				}, true);
+
+				if (window.jQuery) {
+					$('#editRecordModal').on('shown.bs.modal', function () {
+						if (window.MC_DEPT_VALIDATION_MODE || !currentEditingInput) return;
+						const rawCell = (currentEditingInput.getAttribute
+							? (currentEditingInput.getAttribute('data-cellname') || currentEditingInput.name || currentEditingInput.id)
+							: (currentEditingInput.name || currentEditingInput.id)) || '';
+						const colKey = rawCell.replace(/^R\d+_/i, '').toUpperCase();
+						const rule = (window.MC_SPECIAL_COL_RULES && colKey) ? window.MC_SPECIAL_COL_RULES[colKey] : null;
+						if (rule && rule.popupEnabled === 'Y' && rule.popupMessage && rule.popupMessage.trim() !== '') {
+							showSpecialAllocationPopup(rule.popupTitle, rule.popupMessage, document.getElementById('modal-input-val'));
+						}
+					});
+				}
+			})();
+
+			function getSpecialAllocFormMode() {
+				return new URLSearchParams(window.location.search).get('formmode') || 'bankinformation';
+			}
+
+			function updateHeaderBadgeAppearance(badgeBtn, rule) {
+				if (!badgeBtn) return;
+				if (rule && rule.popupEnabled === 'Y') {
+					let label = 'Popup: ON';
+					if (rule.popupType === 'THOUSANDS') label = "Popup: '000s";
+					else if (rule.popupType === 'PERCENTAGE') label = 'Popup: % (0-100)';
+					badgeBtn.innerHTML = '<i class="fa fa-bell"></i> ' + label;
+					badgeBtn.style.backgroundColor = '#e67e00';
+					badgeBtn.style.color = '#ffffff';
+					badgeBtn.style.borderColor = '#d35400';
+				} else {
+					badgeBtn.innerHTML = '<i class="fa fa-bell-o"></i> Set Popup';
+					badgeBtn.style.backgroundColor = '#ffffff';
+					badgeBtn.style.color = '#495057';
+					badgeBtn.style.borderColor = '#ced4da';
+				}
+			}
+
+			function openColumnPopupEditor(colKey, headerText, badgeBtn) {
+				const cur = (window.MC_SPECIAL_COL_RULES && window.MC_SPECIAL_COL_RULES[colKey]) || {
+					popupEnabled: 'N', popupType: 'CUSTOM', popupTitle: 'Field Instruction', popupMessage: ''
+				};
+				document.getElementById('specColEditorKey').value = colKey;
+				document.getElementById('specColEditorHeaderText').textContent = headerText || colKey;
+				document.getElementById('specColEditorEnabled').checked = (cur.popupEnabled === 'Y');
+				document.getElementById('specColEditorPreset').value = cur.popupType || 'CUSTOM';
+				document.getElementById('specColEditorTitle').value = cur.popupTitle || 'Field Instruction';
+				document.getElementById('specColEditorMessage').value = cur.popupMessage || '';
+				window._activeSpecColBadge = badgeBtn;
+				$('#specialColEditorModal').modal('show');
+			}
+
+			(function initSpecialAllocationInlineMode() {
+				const presetEl = document.getElementById('specColEditorPreset');
+				if (presetEl) {
+					presetEl.addEventListener('change', function () {
+						const titleEl = document.getElementById('specColEditorTitle');
+						const msgEl = document.getElementById('specColEditorMessage');
+						const enabledEl = document.getElementById('specColEditorEnabled');
+						if (this.value === 'THOUSANDS') {
+							titleEl.value = "Values in '000s";
+							msgEl.value = "Please enter the value in '000s.";
+							enabledEl.checked = true;
+						} else if (this.value === 'PERCENTAGE') {
+							titleEl.value = "Percentage Value";
+							msgEl.value = "Please enter a percentage value (0 to 100%).";
+							enabledEl.checked = true;
+						}
+					});
+				}
+
+				const applyBtn = document.getElementById('specColEditorApplyBtn');
+				if (applyBtn) {
+					applyBtn.addEventListener('click', function () {
+						const colKey = document.getElementById('specColEditorKey').value;
+						if (!colKey) return;
+						const rule = {
+							popupEnabled: document.getElementById('specColEditorEnabled').checked ? 'Y' : 'N',
+							popupType: document.getElementById('specColEditorPreset').value || 'CUSTOM',
+							popupTitle: document.getElementById('specColEditorTitle').value.trim() || 'Field Instruction',
+							popupMessage: document.getElementById('specColEditorMessage').value.trim()
+						};
+						if (!window.MC_SPECIAL_COL_RULES) window.MC_SPECIAL_COL_RULES = {};
+						window.MC_SPECIAL_COL_RULES[colKey] = rule;
+						updateHeaderBadgeAppearance(window._activeSpecColBadge, rule);
+						$('#specialColEditorModal').modal('hide');
+					});
+				}
+
+				if (!window.MC_SPECIAL_ALLOC_MODE) return;
+
+				if (window.jQuery) {
+					$('#editRecordModal').on('show.bs.modal', function (e) {
+						if (window.MC_SPECIAL_ALLOC_MODE) {
+							e.preventDefault();
+						}
+					});
+				}
+
+				function renderSpecialAllocInline() {
+					document.querySelectorAll('.text-right.ml-auto').forEach(toolbar => {
+						const btnGroup = toolbar.querySelector('div');
+						if (!btnGroup || btnGroup.querySelector('.special-alloc-submit-btn')) return;
+						// Match Department Validation toolbar: hide MC-view Download/Consolidated/Verify/SignOff buttons, show Submit cleanly
+						btnGroup.querySelectorAll('button').forEach(b => {
+							const txt = (b.textContent || '').trim();
+							if (b.id === 'downloadBtn' || b.id === 'verifyBtn' || b.id === 'checkerRemarksBtn'
+								|| txt === 'SignOff' || txt.includes('Consolidated')) {
+								b.style.display = 'none';
+							}
+						});
+						const submitBtn = document.createElement('button');
+						submitBtn.type = 'button';
+						submitBtn.className = 'role-btn special-alloc-submit-btn';
+						submitBtn.style.marginLeft = '4px';
+						submitBtn.style.marginRight = '6px';
+						submitBtn.textContent = 'Submit';
+						submitBtn.addEventListener('click', function () {
+							window.saveSpecialAllocations();
+						});
+						btnGroup.insertBefore(submitBtn, btnGroup.firstChild);
+					});
+
+					document.querySelectorAll('.refund-table').forEach(table => {
+						const theadRows = Array.from(table.querySelectorAll('thead tr'));
+						const headerRow = theadRows.length ? theadRows[theadRows.length - 1] : null;
+						const tbody = table.querySelector('tbody');
+						if (!headerRow || !tbody) return;
+
+						// Find insert index right after Bank & Product (first 2 columns), so frozen columns stay aligned
+						const insertIdx = Math.min(2, headerRow.children.length);
+
+						// 1. Add "Dropdown Mode" header column
+						const modeTh = document.createElement('th');
+						modeTh.style.minWidth = '125px';
+						modeTh.textContent = 'Dropdown Mode';
+						if (theadRows.length > 1) {
+							// If multi-row thead, put in top row with rowspan so column indices stay aligned
+							modeTh.setAttribute('rowspan', theadRows.length);
+							const topRow = theadRows[0];
+							const topInsert = Math.min(2, topRow.children.length);
+							topRow.insertBefore(modeTh, topRow.children[topInsert] || null);
+						} else {
+							headerRow.insertBefore(modeTh, headerRow.children[insertIdx] || null);
+						}
+
+						// 2. Map each original column index to its columnKey from the body cells
+						const colKeyByIndex = {};
+						const bodyRows = Array.from(tbody.querySelectorAll('tr'));
+						bodyRows.forEach(tr => {
+							const cells = Array.from(tr.children);
+							let detectedRowKey = '';
+							cells.forEach((td, idx) => {
+								const inp = td.querySelector('input[name], input[id], input[data-cellname]');
+								if (!inp) return;
+								const raw = (inp.getAttribute('data-cellname') || inp.name || inp.id || '').trim().toUpperCase();
+								const m = raw.match(/^(R\d+)_(.+)$/);
+								if (m) {
+									if (!detectedRowKey) detectedRowKey = m[1];
+									if (inp.classList.contains('input-and-select') && !colKeyByIndex[idx]) {
+										colKeyByIndex[idx] = m[2];
+									}
+								}
+							});
+
+							// Insert Row Mode selector cell right after Bank & Product
+							const modeTd = document.createElement('td');
+							modeTd.style.verticalAlign = 'middle';
+							if (detectedRowKey) {
+								const curMode = (window.MC_SPECIAL_ROW_RULES && window.MC_SPECIAL_ROW_RULES[detectedRowKey]) || 'BOTH';
+								modeTd.innerHTML = `
+									<select class="form-control form-control-sm special-row-mode-select" data-rowkey="${detectedRowKey}" style="min-width: 145px; font-size: 12px;">
+										<option value="BOTH" ${curMode === 'BOTH' ? 'selected' : ''}>Both (Dept &amp; Func)</option>
+										<option value="DEPT" ${curMode === 'DEPT' ? 'selected' : ''}>Department Only</option>
+										<option value="FUNC" ${curMode === 'FUNC' ? 'selected' : ''}>Function Only</option>
+									</select>`;
+							}
+							tr.insertBefore(modeTd, tr.children[insertIdx] || null);
+						});
+
+						// 3. Add "Set Popup" button directly on each data column header (using actual report header text!)
+						const headerCells = Array.from(headerRow.children);
+						// Note: if single-row thead, indices >= insertIdx shifted by +1 due to modeTh
+						const shift = (theadRows.length === 1) ? 1 : 0;
+						Object.keys(colKeyByIndex).forEach(origIdxStr => {
+							const origIdx = parseInt(origIdxStr, 10);
+							const thIdx = origIdx >= insertIdx ? origIdx + shift : origIdx;
+							const th = headerCells[thIdx];
+							const colKey = colKeyByIndex[origIdxStr];
+							if (!th || !colKey) return;
+
+							const headerText = (th.innerText || '').replace(/\s+/g, ' ').trim();
+							const btn = document.createElement('button');
+							btn.type = 'button';
+							btn.className = 'btn btn-xs mt-1 special-col-badge';
+							btn.style.cssText = 'display: block; margin: 6px auto 0 auto; font-size: 11px; padding: 2px 8px; border-radius: 12px; border: 1px solid #ced4da; cursor: pointer;';
+							const curRule = (window.MC_SPECIAL_COL_RULES && window.MC_SPECIAL_COL_RULES[colKey]) || null;
+							updateHeaderBadgeAppearance(btn, curRule);
+							btn.addEventListener('click', function (e) {
+								e.preventDefault();
+								e.stopPropagation();
+								openColumnPopupEditor(colKey, headerText, btn);
+							});
+							th.appendChild(btn);
+						});
+						// Special Allocation screen only: less padding and a slightly smaller header font (12px), so the header is not too tall.
+						theadRows.forEach(function (tr) {
+							Array.from(tr.children).forEach(function (cell) {
+								cell.style.setProperty('padding', '2px 3px', 'important');
+								cell.style.setProperty('font-size', '12px', 'important');
+								cell.style.setProperty('line-height', '1.1', 'important');
+							});
+						});
+					});
+				}
+
+				if (document.readyState === 'loading') {
+					document.addEventListener('DOMContentLoaded', renderSpecialAllocInline);
+				} else {
+					renderSpecialAllocInline();
+				}
+			})();
+
+			window.saveSpecialAllocations = function () {
+				const formMode = getSpecialAllocFormMode();
+				const payload = [];
+				const seenRows = new Set();
+
+				document.querySelectorAll('.special-row-mode-select').forEach(sel => {
+					const rk = sel.getAttribute('data-rowkey');
+					if (!rk || seenRows.has(rk)) return;
+					seenRows.add(rk);
+					payload.push({
+						formMode: formMode,
+						targetType: 'ROW',
+						targetKey: rk,
+						allocMode: sel.value,
+						popupEnabled: 'N',
+						popupType: 'NONE',
+						popupTitle: '',
+						popupMessage: ''
+					});
+				});
+
+				if (window.MC_SPECIAL_COL_RULES) {
+					Object.keys(window.MC_SPECIAL_COL_RULES).forEach(ck => {
+						const rule = window.MC_SPECIAL_COL_RULES[ck];
+						if (!rule) return;
+						payload.push({
+							formMode: formMode,
+							targetType: 'COLUMN',
+							targetKey: ck,
+							allocMode: 'BOTH',
+							popupEnabled: rule.popupEnabled === 'Y' ? 'Y' : 'N',
+							popupType: rule.popupType || 'CUSTOM',
+							popupTitle: rule.popupTitle || 'Field Instruction',
+							popupMessage: rule.popupMessage || ''
+						});
+					});
+				}
+
+				const saveBtns = document.querySelectorAll('.special-alloc-submit-btn');
+				saveBtns.forEach(b => { b.disabled = true; });
+				const loader = document.getElementById('bob-loader');
+				if (loader) loader.setAttribute('aria-hidden', 'false');
+
+				fetch('./saveSpecialAllocations', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify(payload)
+				})
+					.then(res => {
+						if (!res.ok) throw new Error('Save failed');
+						return res.text();
+					})
+					.then(() => {
+						showSpecialAllocationPopup('Success', 'Special allocations saved successfully!', null, 'success');
+					})
+					.catch(err => {
+						showSpecialAllocationPopup('Error', 'Failed to save special allocations: ' + err.message, null, 'error');
+					})
+					.finally(() => {
+						if (loader) loader.setAttribute('aria-hidden', 'true');
+						saveBtns.forEach(b => { b.disabled = false; });
+					});
+			};
+
+			function isNegativeNumericValue(raw) {
+				if (raw === null || raw === undefined) return false;
+				const trimmed = String(raw).trim().replace(/,/g, '');
+				if (trimmed === '' || trimmed === 'Not Applicable' || trimmed === 'Not Available') return false;
+				if (trimmed.includes('-')) return true;
+				const num = Number(trimmed);
+				return !isNaN(num) && num < 0;
+			}
+
+			function isTargetEditableCell(el) {
+				if (!el) return false;
+				if (el.id === 'modal-input-val') return !el.readOnly && !el.disabled;
+				if (el.tagName === 'INPUT') {
+					const type = (el.type || 'text').toLowerCase();
+					if (['checkbox', 'radio', 'hidden', 'button', 'submit', 'file'].includes(type)) return false;
+					if (el.readOnly || el.disabled) return false;
+					return !!el.closest('table');
+				}
+				if (el.tagName === 'TD' && el.isContentEditable) {
+					return true;
+				}
+				return false;
+			}
+
+			function getCellElementValue(el) {
+				return el.tagName === 'INPUT' ? el.value : el.innerText;
+			}
+
+			function setCellElementValue(el, val) {
+				if (el.tagName === 'INPUT') {
+					el.value = val;
+					el.dispatchEvent(new Event('input', { bubbles: true }));
+				} else {
+					el.innerText = val;
+				}
+			}
+
+			function validateNonNegativeCell(el, event) {
+				if (!isTargetEditableCell(el)) return true;
+				if (el.dataset.negValidating === 'true') return false;
+
+				const currentVal = getCellElementValue(el);
+				if (isNegativeNumericValue(currentVal)) {
+					if (event) {
+						event.preventDefault();
+						event.stopPropagation();
+					}
+					el.dataset.negValidating = 'true';
+					const fallbackVal = (el.dataset.prevValidValue !== undefined && !isNegativeNumericValue(el.dataset.prevValidValue))
+						? el.dataset.prevValidValue
+						: '0';
+					setCellElementValue(el, fallbackVal);
+					showNegativeValuePopup(el);
+					return false;
+				}
+
+				el.dataset.prevValidValue = currentVal;
+				return true;
+			}
+
+			document.addEventListener('focusin', function (e) {
+				const el = e.target;
+				if (!isTargetEditableCell(el) || el.dataset.negValidating === 'true') return;
+				const currentVal = getCellElementValue(el);
+				if (!isNegativeNumericValue(currentVal)) {
+					el.dataset.prevValidValue = currentVal;
+				} else if (el.dataset.prevValidValue === undefined) {
+					el.dataset.prevValidValue = '0';
+				}
+			});
+
+			document.addEventListener('keydown', function (e) {
+				if (!isTargetEditableCell(e.target)) return;
+				if (e.key === '-' || e.key === 'Subtract') {
+					e.preventDefault();
+					e.stopPropagation();
+					e.target.dataset.negValidating = 'true';
+					showNegativeValuePopup(e.target);
+					return;
+				}
+				if (e.key === 'Enter') {
+					validateNonNegativeCell(e.target, e);
+				}
+			}, true);
+
+			document.addEventListener('input', function (e) {
+				if (isTargetEditableCell(e.target)) {
+					const val = getCellElementValue(e.target);
+					if (isNegativeNumericValue(val)) {
+						validateNonNegativeCell(e.target, e);
+					} else if (e.target.dataset.negValidating !== 'true') {
+						e.target.dataset.prevValidValue = val;
+					}
+				}
+			}, true);
+
+			document.addEventListener('focusout', function (e) {
+				if (isTargetEditableCell(e.target)) {
+					validateNonNegativeCell(e.target, e);
+				}
+			});
+
 			if (naBtn && valueInput) {
 				naBtn.addEventListener('click', function () {
 					valueInput.value = "Not Applicable";
@@ -21613,7 +22650,7 @@
 				});
 			}
 
-			if (deptValidation !== 'YES') {
+			if (deptValidation !== 'YES' && !window.MC_SPECIAL_ALLOC_MODE) {
 
 				let ptReportData1 = /*[[${deptreportlist}]]*/ null;
 				let ptReportData2 = /*[[${deptreportlist2}]]*/ null;
@@ -21678,7 +22715,8 @@
 
 							const flag = readFlag(cellName);
 
-							const isNA = isCellNotApplicable(input);
+							// Total-row cells are always auto-calculated, so they never take the "Not Applicable" (gray) look.
+							const isNA = isCellNotApplicable(input) && input.dataset.autoTotal !== "true";
 
 							const wrapper = input.closest('.dynamic-input-wrapper');
 							const icon = wrapper ? wrapper.querySelector('.dynamic-edit-icon') : null;
@@ -21709,12 +22747,32 @@
 							} else if (isNA) {
 								input.title = "Not Applicable - Treated as Verified";
 								applyStyle('#6c757d', '#5a6268', '#ffffff');
+							} else if (input.dataset.autoTotal === "true" && input._childInputs && input._childInputs.length > 0) {
+								const kidHasValue = input._childInputs.some(ci => ((ci.value !== undefined ? ci.value : ci.innerText) || '').trim() !== '');
+								const croF = readFlag(cellName + '#CRO');
+								const ccoF = readFlag(cellName + '#CCO');
+								if (!kidHasValue) {
+									input.title = "";
+									applyStyle('#ffffff', '#ced4da', '#495057');
+								} else if (croF === 'N' || ccoF === 'N') {
+									input.title = "Reverted by CRO/CCO";
+									applyStyle('#d9534f', '#d43f3a', '#ffffff');
+								} else if (croF === 'Y' && ccoF === 'Y') {
+									input.title = "Verified by CRO & CCO";
+									applyStyle('#5cb85c', '#4cae4c', '#ffffff');
+								} else {
+									input.title = "Pending CRO/CCO Verification";
+									applyStyle('#ffc107', '#ffc107', '#212529');
+								}
 							} else if (flag === 'Y') {
 								input.title = "Verified by Checker";
 								applyStyle('#5cb85c', '#4cae4c', '#ffffff');
 							} else if (flag === 'N') {
 								input.title = "Reverted by Checker";
 								applyStyle('#d9534f', '#d43f3a', '#ffffff');
+							} else if (flag === 'C') {
+								input.title = "Sent to Checker";
+								applyStyle('#ffc107', '#ffc107', '#212529');
 							} else if (flag === 'C') {
 								input.title = "Sent to Checker";
 								applyStyle('#ffc107', '#ffc107', '#212529');
@@ -22736,8 +23794,26 @@
 									previewBtn.style.display = 'inline-block';
 									previewBtn.style.flexShrink = '0';
 
+									const downloadBtn = document.createElement('button');
+									downloadBtn.type = 'button';
+									downloadBtn.className = 'preview-btn row-download-btn';
+									downloadBtn.style.padding = '2px 8px';
+									downloadBtn.style.fontSize = '14px';
+									downloadBtn.title = 'Download Document';
+									downloadBtn.innerHTML = '<i class="fa fa-download"></i>';
+									downloadBtn.style.display = 'inline-block';
+									downloadBtn.style.flexShrink = '0';
+									downloadBtn.onclick = function (e) {
+										e.preventDefault();
+										downloadDocumentFile(fileSource.id, fileMeta.index, fileMeta.name);
+									};
+
 									previewBtn.onclick = function (e) {
 										e.preventDefault();
+										currentlyPreviewedInput = null;
+										currentPreviewId = fileSource.id;
+										currentPreviewFileIndex = fileMeta.index;
+										currentPreviewFileName = fileMeta.name;
 										const modalDialog = document.getElementById('main-modal-dialog');
 										const previewWindow = document.getElementById('preview-window');
 										if (modalDialog) modalDialog.classList.add('preview-active');
@@ -22768,6 +23844,7 @@
 
 									newRow.appendChild(nameDisplay);
 									newRow.appendChild(previewBtn);
+									newRow.appendChild(downloadBtn);
 									fileWrapper.appendChild(newRow);
 								}
 							});
@@ -22822,7 +23899,7 @@
 				const mgrTable = document.getElementById("mgrReportTable");
 				const toggleBtn = document.getElementById("toggleTableBtn");
 
-				if (deptValidation === 'YES') {
+				if (deptValidation === 'YES' || window.MC_SPECIAL_ALLOC_MODE) {
 					if (toggleBtn) toggleBtn.style.display = 'none';
 					if (regularTable) regularTable.style.display = "block";
 					if (mgrTable) mgrTable.style.display = "none";
@@ -22862,7 +23939,7 @@
 			const toggleBtn = document.getElementById("toggleTableBtn");
 
 			const deptValidation = /*[[${DEPARTMENTVALIDATION}]]*/ 'NO';
-			if (deptValidation === 'YES') return;
+			if (deptValidation === 'YES' || window.MC_SPECIAL_ALLOC_MODE) return;
 
 			if (window.isMgrSelecting) {
 				let cancelBtn = document.getElementById('btn-cancel-selection');
@@ -23163,6 +24240,263 @@
 		}
 	</script>
 
+	<!-- ===================== Market Conduct per-table Sign Off (checker) ===================== -->
+	<style>
+		#mcSignOffTable th,
+		#mcSignOffTable td {
+			white-space: normal;
+			word-break: break-word;
+			vertical-align: middle;
+			padding: 6px;
+			font-size: 12px;
+		}
+
+		#mcSignOffTable th {
+			text-align: center;
+		}
+
+		#mcEvidence {
+			border: 2px solid #ff7a00;
+			border-radius: 4px;
+			background: #fff;
+			color: #212529;
+			font-weight: 500;
+		}
+
+		#mcEvidence:focus {
+			border-color: #e06a00;
+			box-shadow: 0 0 0 0.15rem rgba(255, 122, 0, 0.25);
+		}
+
+		#mcEvidence.mc-ev-missing {
+			border: 2px solid #dc3545;
+			background: #fff5f5;
+		}
+
+		#mcSignOffTable {
+			table-layout: fixed;
+		}
+
+		#mcSignOffTable th:nth-child(1) {
+			width: 5%;
+		}
+
+		#mcSignOffTable th:nth-child(2) {
+			width: 8%;
+		}
+
+		#mcSignOffTable th:nth-child(3) {
+			width: 7%;
+		}
+
+		#mcSignOffTable th:nth-child(4) {
+			width: 13%;
+		}
+
+		#mcSignOffTable th:nth-child(5) {
+			width: 11%;
+		}
+
+		#mcSignOffTable th:nth-child(6) {
+			width: 16%;
+		}
+
+		#mcSignOffTable th:nth-child(7) {
+			width: 11%;
+		}
+
+		#mcSignOffTable th:nth-child(8) {
+			width: 18%;
+		}
+
+		#mcSignOffTable th:nth-child(9) {
+			width: 11%;
+		}
+	</style>
+	<div class="modal fade" id="mcSignOffModal" tabindex="-1" role="dialog" aria-hidden="true" data-backdrop="static">
+		<div class="modal-dialog modal-dialog-centered" role="document" style="max-width: 96vw; width: 1250px;">
+			<div class="modal-content" style="border: none; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);">
+				<div class="modal-header" style="background: #ff7a00; color: #fff;">
+					<h5 class="modal-title" style="font-weight: bold;">Dept Sign Off</h5>
+				</div>
+				<div class="modal-body">
+					<div style="font-weight: bold; font-size: 16px;" id="mcSignOffTableName"></div>
+					<div style="margin-bottom: 12px;" id="mcSignOffPeriod"></div>
+					<div style="overflow-x: auto;">
+						<table class="table table-bordered table-sm" id="mcSignOffTable" style="width: 100%;">
+							<thead id="mcSignOffHead" style="background: #ff7a00; color: #fff;"></thead>
+							<tbody id="mcSignOffBody"></tbody>
+						</table>
+					</div>
+				</div>
+				<div class="modal-footer">
+					<button type="button" class="role-btn" id="mcSignOffSubmit">Submit</button>
+					<button type="button" class="role-btn" id="mcSignOffClose">Close</button>
+				</div>
+			</div>
+		</div>
+	</div>
+	<script th:inline="javascript">
+		document.addEventListener("DOMContentLoaded", function () {
+			const roleId = ((/*[[${ROLEID}]]*/ '') || '').toUpperCase();
+			if (roleId !== 'USR-C') return;      // only USR-C logins get the sign off button; the server picks their department
+
+			const signOffFormMode = ((/*[[${formmode}]]*/ '') || 'bankinformation').toLowerCase();
+			const signOffReportDate = /*[[${REPORT_DATE}]]*/ '';
+			const signOffPeriod = ((/*[[${timeperiod}]]*/ '') || 'QUARTERLY').toUpperCase();
+
+			// the cells of the table this login can see and verify
+			const CELL_SELECTOR = '#usertable .input-and-select, #usertable .remarks-input';
+
+			let signOffBtn = null;
+
+			function collectCells() {
+				const names = [];
+				document.querySelectorAll(CELL_SELECTOR).forEach(function (el) {
+					if (!(el.offsetParent !== null || el.getClientRects().length)) return;   // hidden column / cell: not this login's
+					if (el.dataset && el.dataset.autoTotal === 'true') return;               // auto-calculated total: the checker cannot verify it
+					const n = el.getAttribute('data-cellname') || el.name || el.id;
+					if (n && names.indexOf(n) === -1) names.push(n);
+				});
+				return names;
+			}
+
+			function esc(s) {
+				return String(s === null || s === undefined ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+			}
+
+			// name on one line, id on the line below
+			function person(name, id) {
+				name = name || ''; id = id || '';
+				if (name && id) return esc(name) + '<br>(' + esc(id) + ')';
+				return id ? '(' + esc(id) + ')' : esc(name);
+			}
+
+			function ensureButton() {
+				if (signOffBtn) return signOffBtn;
+				const holder = (document.getElementById('downloadBtn') && document.getElementById('downloadBtn').parentElement)
+					|| document.querySelector('.text-right.ml-auto > div')
+					|| document.querySelector('.text-right.ml-auto');
+				if (!holder) return null;
+				signOffBtn = document.createElement('button');
+				signOffBtn.type = 'button';
+				signOffBtn.id = 'mcSignOffBtn';
+				signOffBtn.className = 'role-btn';
+				signOffBtn.innerText = 'Dept Sign Off';
+				signOffBtn.style.display = 'none';
+				signOffBtn.addEventListener('click', openSignOff);
+				holder.appendChild(signOffBtn);
+				return signOffBtn;
+			}
+
+			function postJson(url, body) {
+				return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+			}
+
+			function payload(extra) {
+				return Object.assign({ formMode: signOffFormMode, reportDate: signOffReportDate, timeperiod: signOffPeriod, cells: collectCells() }, extra || {});
+			}
+
+			function refreshButton() {
+				const btn = ensureButton();
+				if (!btn) return;
+				postJson('./mcsignoff/status', payload())
+					.then(function (r) { return r.ok ? r.json() : { show: false }; })
+					.then(function (d) {
+						btn.style.display = d.show ? 'inline-block' : 'none';
+						if (!d.show && d.total !== undefined) {
+							console.log('Sign Off hidden: ' + d.done + ' of ' + d.total + ' cells verified. Not verified yet: ' + (d.missing || []).join(', '));
+						} else if (!d.show && d.reason) {
+							console.log('Sign Off hidden: ' + d.reason);
+						}
+					})
+					.catch(function () { btn.style.display = 'none'; });
+			}
+
+			function openSignOff() {
+				const url = './mcsignoff/data?formMode=' + encodeURIComponent(signOffFormMode)
+					+ '&reportDate=' + encodeURIComponent(signOffReportDate) + '&timeperiod=' + encodeURIComponent(signOffPeriod)
+					+ '&cells=' + encodeURIComponent(collectCells().join(','));
+				fetch(url)
+					.then(function (r) { if (!r.ok) throw new Error('data'); return r.json(); })
+					.then(renderModal)
+					.catch(function () { alert('Unable to load the sign off details.'); });
+			}
+
+			function renderModal(d) {
+				document.getElementById('mcSignOffTableName').innerText = 'Department: ' + d.department;
+				document.getElementById('mcSignOffPeriod').innerText = d.periodLabel;
+
+				const heads = ['S.No', 'Department', 'Data Points', 'Maker', 'Maker Date and Time', 'Checker', 'Checker Date and Time',
+					'Department Head Name<br>Date &amp; Time', 'Evidence Uploaded'];
+				document.getElementById('mcSignOffHead').innerHTML = '<tr>' + heads.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr>';
+
+				let html = '';
+				d.rows.forEach(function (r) {
+					html += '<tr><td>' + esc(r.sno) + '</td><td>' + esc(r.department) + '</td><td>' + esc(r.dataPoints) + '</td>'
+						+ '<td>' + person(r.makerName, r.makerId) + '</td><td>' + esc(r.makerDateTime) + '</td>'
+						+ '<td>' + person(r.checkerName, r.checkerId)
+						+ '<label style="display:block; margin:6px 0 0; font-weight:normal;"><input type="checkbox" id="mcIsDeptHead"> Checker is also the Department Head</label></td>'
+						+ '<td>' + esc(r.checkerDateTime) + '</td>'
+						+ '<td id="mcDeptHeadCell"></td>'
+						+ '<td><select id="mcEvidence" class="form-control form-control-sm"><option value="">Select</option><option value="Y">Yes</option><option value="N">No</option></select></td></tr>';
+				});
+				document.getElementById('mcSignOffBody').innerHTML = html;
+
+				document.getElementById('mcIsDeptHead').addEventListener('change', function () {
+					// ticked: same checker name, id, date and time; not ticked: the cell stays blank
+					const r0 = d.rows[0] || {};
+					document.getElementById('mcDeptHeadCell').innerHTML = this.checked ? person(r0.checkerName, r0.checkerId) + '<br>' + esc(r0.checkerDateTime) : '';
+				});
+				document.getElementById('mcSignOffSubmit').disabled = false;
+				document.getElementById('mcEvidence').addEventListener('change', function () { this.classList.remove('mc-ev-missing'); });
+				$('#mcSignOffModal').modal('show');
+			}
+
+			document.getElementById('mcSignOffClose').addEventListener('click', function () { $('#mcSignOffModal').modal('hide'); });
+
+			document.getElementById('mcSignOffSubmit').addEventListener('click', function () {
+				const submit = this;
+				const isDeptHead = !!(document.getElementById('mcIsDeptHead') && document.getElementById('mcIsDeptHead').checked);
+				const evidence = document.getElementById('mcEvidence').value;
+				if (!evidence) {
+					document.getElementById('mcEvidence').classList.add('mc-ev-missing');
+					return;
+				}
+
+				submit.disabled = true;
+				postJson('./mcsignoff/submit', payload({ isDeptHead: isDeptHead, evidence: evidence }))
+					.then(function (r) {
+						if (r.ok) {
+							const cd = r.headers.get('Content-Disposition') || '';
+							const m = /filename="?([^";]+)"?/.exec(cd);
+							return r.blob().then(function (blob) { return { blob: blob, name: m ? m[1] : 'SignOff.pdf' }; });
+						}
+						if (r.status === 409) throw new Error('Sign off is not possible right now: every cell of this table must be verified.');
+						if (r.status === 400) throw new Error('Select Yes or No for Evidence Uploaded.');
+						if (r.status === 403) throw new Error('Sign off is not available for this login / department.');
+						throw new Error('Sign off failed.');
+					})
+					.then(function (f) {
+						const a = document.createElement('a');
+						a.href = URL.createObjectURL(f.blob);
+						a.download = f.name;
+						document.body.appendChild(a);
+						a.click();
+						document.body.removeChild(a);
+						$('#mcSignOffModal').modal('hide');
+						refreshButton();
+					})
+					.catch(function (e) { alert(e.message); submit.disabled = false; });
+			});
+
+			// check after the page has finished building its cells (auto-total flags are set by the page's own script)
+			window.addEventListener('load', function () { setTimeout(refreshButton, 800); });
+			if (window.jQuery) {
+				$('#editRecordModal').on('hidden.bs.modal', function () { setTimeout(refreshButton, 600); });   // cell saved / verified -> re-check
+			}
+		});
+	</script>
 </body>
 
 </html>
