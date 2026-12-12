@@ -10,11 +10,11 @@
 		<relativePath /> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.bornfire</groupId>
-	<artifactId>BCBUAE_MC</artifactId>
+	<artifactId>MARKETCONDUCT</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 	<packaging>war</packaging>
-	<name>BCBUAE_MC</name>
-	<description>BCBUAE_MC</description>
+	<name>MARKETCONDUCT</name>
+	<description>MARKETCONDUCT</description>
 
 	<properties>
 		<java.version>1.8</java.version>
@@ -218,7 +218,7 @@
 
 	</dependencies>
 	<build>
-		<finalName>BCBUAE</finalName>
+		<finalName>MARKETCONDUCT</finalName>
 		<plugins>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>

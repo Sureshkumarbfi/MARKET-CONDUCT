@@ -984,7 +984,7 @@
             }
 
             async function downloadAudit(searchType) {
-                let downloadUrl = new URL('/Riskinsights/MC_Service_Audit/downloadExcel', window.location.origin);
+                let downloadUrl = new URL('/MARKETCONDUCT/MC_Service_Audit/downloadExcel', window.location.origin);
                 downloadUrl.searchParams.set('searchType', searchType);
 
                 if (searchType === 'SINGLE') {
@@ -1146,7 +1146,7 @@
                 activeDropdownCol = column;
 
                 try {
-                    const url = new URL('/Riskinsights/MC_Service_Audit/distinct', window.location.origin);
+                    const url = new URL('/MARKETCONDUCT/MC_Service_Audit/distinct', window.location.origin);
                     url.searchParams.set('targetColumn', column);
 
                     const currentUrlParams = new URLSearchParams(window.location.search);
