@@ -10,11 +10,11 @@
 		<relativePath /> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.bornfire</groupId>
-	<artifactId>BCBUAE</artifactId>
+	<artifactId>BCBUAE_MC</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 	<packaging>war</packaging>
-	<name>BCBUAE</name>
-	<description>BCBUAE</description>
+	<name>BCBUAE_MC</name>
+	<description>BCBUAE_MC</description>
 
 	<properties>
 		<java.version>1.8</java.version>
