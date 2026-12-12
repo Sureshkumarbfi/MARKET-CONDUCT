@@ -2340,7 +2340,7 @@
 					Market Conduct Reports</h4>
 			</div>
 
-			<div class="d-flex align-items-center gap-2" style="margin-top: 8px;"
+			<div id="pageHeaderControls" class="d-flex align-items-center gap-2" style="margin-top: 8px;"
 				th:classappend="${DEPARTMENTVALIDATION == 'YES' or SPECIALALLOCATION == 'YES'} ? ' tabmargin' ">
 				<div class="float-left" th:unless="${DEPARTMENTVALIDATION == 'YES' or SPECIALALLOCATION == 'YES'}">
 					<button class="role-btn" id="bankinformation-btn" onclick="navigateToTab('bankinformation')">Bank
@@ -2447,7 +2447,7 @@
 					</div>
 
 				</div>
-				<div class="form-group mb-0" th:if="${DEPARTMENTVALIDATION!='YES' and SPECIALALLOCATION!='YES'}">
+				<div id="datePickerGroup" class="form-group mb-0" th:if="${DEPARTMENTVALIDATION!='YES' and SPECIALALLOCATION!='YES'}">
 					<div class="picker-wrapper" id="pickerWrapper">
 
 						<input type="text" class="date-input-field" id="dateInput" th:data-report-date="${REPORT_DATE}"
@@ -18986,6 +18986,7 @@
 		document.addEventListener("DOMContentLoaded", function () {
 
 			const deptValidation = /*[[${DEPARTMENTVALIDATION}]]*/ 'NO';
+			const specialAllocation = /*[[${SPECIALALLOCATION}]]*/ 'NO';
 			const formMode = /*[[${formmode}]]*/ '';
 			const contextReportDate = /*[[${REPORT_DATE}]]*/ '';
 			const timeperiod = /*[[${timeperiod}]]*/ '';
@@ -21670,22 +21671,28 @@
 
 				}
 
-				if (!isChecker && !isManager && !isCRO && !isCCO && formMode !== 'bankinformation') {
+				const hasAutoTotalInputs = document.querySelectorAll('input[data-auto-total="true"]').length > 0;
+				if (!isChecker && !isManager && !isCRO && !isCCO
+						&& deptValidation !== 'YES' && specialAllocation !== 'YES'
+						&& formMode !== 'bankinformation' && formMode !== 'conductcultureassessment'
+						&& hasAutoTotalInputs) {
 					const recalcBtn = document.createElement('button');
 					recalcBtn.type = 'button';
 					recalcBtn.className = 'role-btn';
 					recalcBtn.style.marginLeft = '10px';
+					recalcBtn.style.whiteSpace = 'nowrap';
 					recalcBtn.innerHTML = 'Recalculate Totals';
 					recalcBtn.title = 'Recalculate and save total rows for previously entered data';
 
 					const toggleBtn = document.getElementById('toggleTableBtn');
+					const datePickerGroup = document.getElementById('datePickerGroup');
+					const pageHeaderControls = document.getElementById('pageHeaderControls');
 					if (toggleBtn && toggleBtn.parentNode) {
 						toggleBtn.parentNode.insertBefore(recalcBtn, toggleBtn.nextSibling);
-					} else {
-						const tableContainer = document.querySelector('.table-responsive') || document.getElementById('usertable');
-						if (tableContainer && tableContainer.parentNode) {
-							tableContainer.parentNode.insertBefore(recalcBtn, tableContainer);
-						}
+					} else if (datePickerGroup && datePickerGroup.parentNode) {
+						datePickerGroup.parentNode.insertBefore(recalcBtn, datePickerGroup.nextSibling);
+					} else if (pageHeaderControls) {
+						pageHeaderControls.appendChild(recalcBtn);
 					}
 
 					recalcBtn.addEventListener('click', function () {
