@@ -106,6 +106,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.bornfire.xbrl.entities.*;
 import com.bornfire.xbrl.entities.RT_MC_DATA_RECORD_REPO.RecordMetadataProjection;
 import com.bornfire.xbrl.services.AuditService;
+import com.bornfire.xbrl.services.McMappingEngineService;
 import com.bornfire.xbrl.services.McServiceAuditDateHelper;
 import com.bornfire.xbrl.services.McServiceAuditDateHelper.ResolvedDates;
 import com.bornfire.xbrl.services.RT_MC_TABLE_ALL_Service;
@@ -159,6 +160,9 @@ public class RT_MC_NavigationController {
 
 	@Autowired
 	RT_MC_SPECIAL_ALLOCATIONS_REPO rtMcSpecialAllocationsRepo;
+
+	@Autowired
+	McMappingEngineService mcMappingEngineService;
 
 	@InitBinder
 	public void initBinder(WebDataBinder binder) {
@@ -1650,6 +1654,13 @@ public class RT_MC_NavigationController {
 				} catch (Exception e) {
 					System.out.println("ERROR updating main table: " + e.getMessage());
 					e.printStackTrace();
+				}
+			}
+			if (contextDate != null && cellName != null && !cellName.trim().isEmpty()) {
+				try {
+					mcMappingEngineService.cascadeMappings(formMode, cellName, contextDate, timeperiod);
+				} catch (Exception mapEx) {
+					logger.warn("Mapping cascade failed for {}:{}: {}", formMode, cellName, mapEx.getMessage());
 				}
 			}
 			if (auditType == "MODIFY" || auditType.equals("MODIFY") || auditType == "SAVE AND PROCEED TO VERIFY"
@@ -3320,6 +3331,24 @@ public class RT_MC_NavigationController {
 				logger.error("Error saving special allocations", e);
 				return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
 						.body("Error saving special allocations: " + e.getMessage());
+			}
+		}
+
+		@GetMapping("/fetchMappedValues")
+		@ResponseBody
+		public ResponseEntity<Map<String, String>> fetchMappedValues(
+				@RequestParam("formMode") String formMode,
+				@RequestParam("reportDate") String reportDateStr,
+				@RequestParam("timeperiod") String timeperiod) {
+			try {
+				if (reportDateStr == null || reportDateStr.trim().isEmpty()) {
+					return ResponseEntity.ok(Collections.emptyMap());
+				}
+				Date reportDate = new SimpleDateFormat("dd-MM-yyyy").parse(reportDateStr.trim());
+				return ResponseEntity.ok(mcMappingEngineService.getTargetCellValuesForFormMode(formMode, reportDate, timeperiod));
+			} catch (Exception e) {
+				logger.warn("Error fetching mapped values for {}: {}", formMode, e.getMessage());
+				return ResponseEntity.ok(Collections.emptyMap());
 			}
 		}
 }

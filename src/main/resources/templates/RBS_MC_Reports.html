@@ -20203,9 +20203,41 @@
 								if (anyChildHasValue) {
 									applyInstantStyle('#ffc107', '#ffc107', '#212529', "Pending CRO/CCO Verification");
 								}
+								refreshSameTableMappedValues();
 							}
 						})
 						.catch(err => console.error("Could not auto-sync total cell:", err));
+				}
+
+				function refreshSameTableMappedValues() {
+					if (!formMode || !contextReportDate || !timeperiod) return;
+					const url = `./fetchMappedValues?formMode=${encodeURIComponent(formMode)}&reportDate=${encodeURIComponent(contextReportDate)}&timeperiod=${encodeURIComponent(timeperiod)}`;
+					fetch(url)
+						.then(r => r.ok ? r.json() : {})
+						.then(mapped => {
+							if (!mapped || typeof mapped !== 'object') return;
+							Object.keys(mapped).forEach(cellKey => {
+								const newVal = mapped[cellKey];
+								if (newVal === undefined || newVal === null) return;
+								const regEl = document.querySelector(`#regularReportTable [name="${cellKey}"], #regularReportTable [id="${cellKey}"], #regularReportTable [data-cellname="${cellKey}"], #usertable [name="${cellKey}"], #usertable [id="${cellKey}"], #usertable [data-cellname="${cellKey}"]`);
+								if (regEl) {
+									if (regEl.tagName === 'INPUT' || regEl.tagName === 'TEXTAREA') {
+										regEl.value = newVal;
+									} else {
+										regEl.innerText = newVal;
+									}
+								}
+								const mgrEl = document.querySelector(`#mgrReportTable .manager-verify-cell[name="${cellKey}"], #mgrReportTable .manager-verify-cell[id="${cellKey}"], #mgrReportTable .manager-verify-cell[data-cellname="${cellKey}"], #mgrReportTable .manager-verify-cell[data-cellname="${cellKey.toLowerCase()}"]`);
+								if (mgrEl) {
+									if (mgrEl.tagName === 'INPUT' || mgrEl.tagName === 'TEXTAREA') {
+										mgrEl.value = newVal;
+									} else {
+										mgrEl.innerText = newVal;
+									}
+								}
+							});
+						})
+						.catch(err => console.warn("Mapped values refresh failed:", err));
 				}
 
 				if (formMode !== 'conductcultureassessment' && formMode !== 'bankinformation') {
@@ -21917,6 +21949,7 @@
 											syncAutoTotalToBackend(totInp, actionType, modifyFlagVal);
 										});
 									}
+									refreshSameTableMappedValues();
 
 								} else {
 									window.location.reload();
