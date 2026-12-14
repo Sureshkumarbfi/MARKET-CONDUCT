@@ -21711,6 +21711,7 @@
 					const recalcBtn = document.createElement('button');
 					recalcBtn.type = 'button';
 					recalcBtn.className = 'role-btn';
+					recalcBtn.id = 'mcRecalcBtn';
 					recalcBtn.style.marginLeft = '10px';
 					recalcBtn.style.whiteSpace = 'nowrap';
 					recalcBtn.innerHTML = 'Recalculate Totals';
@@ -24379,7 +24380,72 @@
 	<script th:inline="javascript">
 		document.addEventListener("DOMContentLoaded", function () {
 			const roleId = ((/*[[${ROLEID}]]*/ '') || '').toUpperCase();
-			if (roleId !== 'USR-C') return;      // only USR-C logins get the sign off button; the server picks their department
+
+			const lockReportDate = /*[[${REPORT_DATE}]]*/ '';
+			const lockPeriod = ((/*[[${timeperiod}]]*/ '') || 'QUARTERLY').toUpperCase();
+
+			// styles are added only for USR-C, so no other role is touched
+			const lockStyle = document.createElement('style');
+			lockStyle.textContent = `
+				body.mc-so-locked #modal-save-btn,
+				body.mc-so-locked #modal-proceed-btn,
+				body.mc-so-locked #modal-verify-btn,
+				body.mc-so-locked #modal-revert-btn,
+				body.mc-so-locked #modal-revoke-btn,
+				body.mc-so-locked #modal-na-btn,
+				body.mc-so-locked #modal-nav-btn,
+				body.mc-so-locked #add-file-btn,
+				body.mc-so-locked #cca-add-file-btn,
+				body.mc-so-locked .cca-mc-buttons,
+				body.mc-so-locked #btn-save-cca-extra,
+				body.mc-so-locked #mcRecalcBtn { display: none !important; }
+				body.mc-so-locked #modal-input-val,
+				body.mc-so-locked #modal-justification-val,
+				body.mc-so-locked #modal-checker-justification-val,
+				body.mc-so-locked #modal-source-val,
+				body.mc-so-locked #modal-remarks-val,
+				body.mc-so-locked #cca-demo-textarea,
+				body.mc-so-locked #cca-demo-checker-justification,
+				body.mc-so-locked #cca-alt-input,
+				body.mc-so-locked #cca-alt-checker-justification,
+				body.mc-so-locked #cca-extra-input1,
+				body.mc-so-locked #cca-extra-input2 { pointer-events: none; background-color: #e9ecef !important; }
+			`;
+			document.head.appendChild(lockStyle);
+
+			let soLocked = false, soOpenCells = [], soCurrentCell = null;
+
+			function soApplyLock() {
+			  const open = soCurrentCell !== null && soOpenCells.indexOf(soCurrentCell) !== -1;
+			  document.body.classList.toggle('mc-so-locked', soLocked && !open);
+			}
+
+			window.mcSignOffCheckLock = function () {
+			  fetch('./mcsignoff/lock?reportDate=' + encodeURIComponent(lockReportDate) + '&timeperiod=' + encodeURIComponent(lockPeriod))
+			    .then(function (r) { return r.ok ? r.json() : null; })
+			    .then(function (d) {
+			      if (!d) return;
+			      soLocked = !!d.locked;
+			      soOpenCells = d.openCells || [];
+			      soApplyLock();
+			    })
+			    .catch(function () { });   // the server still rejects any save while locked
+			};
+			window.mcSignOffCheckLock();
+
+			// remember the clicked cell (capture phase: runs before the page's own handler opens the modal)
+			document.addEventListener('click', function (e) {
+			  const w = e.target.closest ? e.target.closest('.dynamic-input-wrapper') : null;
+			  if (!w) return;
+			  const el = w.querySelector('.input-and-select, .remarks-input');
+			  soCurrentCell = el ? (el.getAttribute('data-cellname') || el.name || el.id) : null;
+			  soApplyLock();
+			}, true);
+
+			if (window.jQuery) {
+			  $('#editRecordModal, #ccaDemoModal, #ccaAlternativeModal, #ccaExtraModal').on('show.bs.modal', window.mcSignOffCheckLock);
+			  $('#editRecordModal, #ccaDemoModal, #ccaAlternativeModal, #ccaExtraModal').on('hidden.bs.modal', function () { soCurrentCell = null; soApplyLock(); });
+			}
 
 			const signOffFormMode = ((/*[[${formmode}]]*/ '') || 'bankinformation').toLowerCase();
 			const signOffReportDate = /*[[${REPORT_DATE}]]*/ '';
@@ -24454,13 +24520,18 @@
 			}
 
 			function openSignOff() {
+				const loader = document.getElementById('bob-loader');
+				if (loader) loader.setAttribute('aria-hidden', 'false');   // show loader
 				const url = './mcsignoff/data?formMode=' + encodeURIComponent(signOffFormMode)
 					+ '&reportDate=' + encodeURIComponent(signOffReportDate) + '&timeperiod=' + encodeURIComponent(signOffPeriod)
 					+ '&cells=' + encodeURIComponent(collectCells().join(','));
 				fetch(url)
 					.then(function (r) { if (!r.ok) throw new Error('data'); return r.json(); })
 					.then(renderModal)
-					.catch(function () { alert('Unable to load the sign off details.'); });
+					.catch(function () { alert('Unable to load the sign off details.'); })
+				    .finally(function () {
+					    if (loader) loader.setAttribute('aria-hidden', 'true');   // hide loader
+				     });
 			}
 
 			function renderModal(d) {
@@ -24505,6 +24576,8 @@
 				}
 
 				submit.disabled = true;
+				const loader = document.getElementById('bob-loader');
+				if (loader) loader.setAttribute('aria-hidden', 'false');   // show loader
 				postJson('./mcsignoff/submit', payload({ isDeptHead: isDeptHead, evidence: evidence }))
 					.then(function (r) {
 						if (r.ok) {
@@ -24526,9 +24599,14 @@
 						document.body.removeChild(a);
 						$('#mcSignOffModal').modal('hide');
 						refreshButton();
+						if (window.mcSignOffCheckLock) window.mcSignOffCheckLock();   // lock the cells straight away, no reload
 					})
-					.catch(function (e) { alert(e.message); submit.disabled = false; });
+					.catch(function (e) { alert(e.message); submit.disabled = false; })
+				    .finally(function () {
+					    if (loader) loader.setAttribute('aria-hidden', 'true');   // hide loader
+				    });
 			});
+
 
 			// check after the page has finished building its cells (auto-total flags are set by the page's own script)
 			window.addEventListener('load', function () { setTimeout(refreshButton, 800); });

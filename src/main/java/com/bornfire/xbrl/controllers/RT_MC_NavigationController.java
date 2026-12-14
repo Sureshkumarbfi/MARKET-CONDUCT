@@ -238,12 +238,26 @@ public class RT_MC_NavigationController {
 		System.out.println("branch : " + branch);
 		
 		if (reportDate == null || reportDate.isEmpty()) {
-			Map<String, Object> latestReportData = RT_MC_TABLE1_REPO.findLatestReportDateAndTimeperiod();
-			if (latestReportData != null && !latestReportData.isEmpty()) {
-				reportDate = (String) latestReportData.get("REPORT_DATE_STRING");
-				timeperiod = (String) latestReportData.get("BRANCH_CODE");
-				System.out.println("Latest Date: " + reportDate);
-				System.out.println("Time Period: " + timeperiod);
+			// default = the CURRENT quarter (never Yearly) when its data exists
+			Calendar cq = Calendar.getInstance();
+			cq.set(cq.get(Calendar.YEAR), (cq.get(Calendar.MONTH) / 3) * 3 + 2, 1);
+			cq.set(Calendar.DAY_OF_MONTH, cq.getActualMaximum(Calendar.DAY_OF_MONTH));
+			String currentQuarterEnd = new SimpleDateFormat("dd-MM-yyyy").format(cq.getTime());
+			if (RT_MC_TABLE1_REPO.countByReportDateAndTimeperiod(currentQuarterEnd, "QUARTERLY") > 0) {
+				reportDate = currentQuarterEnd;
+				timeperiod = "QUARTERLY";
+			} else {
+				Map<String, Object> latestReportData = RT_MC_TABLE1_REPO.findLatestReportDateAndTimeperiod();
+				if (latestReportData != null && !latestReportData.isEmpty()) {
+					reportDate = (String) latestReportData.get("REPORT_DATE_STRING");
+					timeperiod = (String) latestReportData.get("BRANCH_CODE");
+					if ("YEARLY".equalsIgnoreCase(timeperiod)
+							&& RT_MC_TABLE1_REPO.countByReportDateAndTimeperiod(reportDate, "QUARTERLY") > 0) {
+						timeperiod = "QUARTERLY";
+					}
+					System.out.println("Latest Date: " + reportDate);
+					System.out.println("Time Period: " + timeperiod);
+				}
 			}
 		}
 
@@ -1426,9 +1440,15 @@ public class RT_MC_NavigationController {
 			@RequestParam(value = "execRemarks", required = false) String execRemarks,
 			@RequestParam(value = "retainedFiles", required = false) List<Integer> retainedFiles,
 			@RequestParam(value = "resetExecFlags", required = false) String resetExecFlags,
-			@RequestParam(value = "files", required = false) MultipartFile[] files) {
+			@RequestParam(value = "files", required = false) MultipartFile[] files, HttpServletRequest req) {
 
 		try {
+			// department signed off: USR-C cannot change any cell until Admin / Manager revokes or reverts a cell
+			if (!mcsoIsExecAction(req, execRole, source) && mcsoIsLocked(req, reportDateStr, timeperiod)
+			        && !mcsoOpenCells(req, reportDateStr, timeperiod).contains(cellName)) {
+				return ResponseEntity.status(HttpStatus.LOCKED)
+						.body("Department already signed off. Ask Admin / Manager to revoke or revert a cell.");
+			}
 			SimpleDateFormat dateFormat = new SimpleDateFormat("dd-MM-yyyy");
 			Date contextDate = null;
 			if (reportDateStr != null && !reportDateStr.trim().isEmpty()) {
@@ -2619,6 +2639,56 @@ public class RT_MC_NavigationController {
 		private boolean mcsoIsUsrC(HttpServletRequest req) {
 			return "USR-C".equalsIgnoreCase((String) req.getSession().getAttribute("ROLEID"));
 		}
+		
+		private boolean mcsoIsLocked(HttpServletRequest req, String reportDateStr, String timeperiod)
+		        throws java.text.ParseException {
+		    String role = (String) req.getSession().getAttribute("ROLEID");
+		    if (!"USR-C".equalsIgnoreCase(role)) return false;
+		    if (reportDateStr == null || reportDateStr.trim().isEmpty() || timeperiod == null) return false;
+		    String departments = mcSignOffRepo.findDepartmentByUserId(mcsoUser(req));
+		    if (departments == null) return false;
+		    String tp = timeperiod.trim().toUpperCase();
+		    Date rd = new SimpleDateFormat("dd-MM-yyyy").parse(reportDateStr);
+		    for (String dept : departments.split(",")) {
+		        if (dept.trim().isEmpty()) continue;
+		        // a sign-off exists for this period: stay locked, only open cells are editable
+		        if (mcSignOffRepo.findFirstByFormModeAndReportDateAndTimeperiodAndDepartmentIgnoreCaseAndDelFlgOrderByIdDesc(
+		                "ALL", rd, tp, dept.trim(), "N") != null) {
+		            return true;
+		        }
+		    }
+		    return false;
+		}
+
+		/** Saved cells of the user's department that are not verified = revoked / reverted by Admin / Manager. */
+		private Set<String> mcsoOpenCells(HttpServletRequest req, String reportDateStr, String timeperiod) {
+		    Set<String> open = new LinkedHashSet<>();
+		    String departments = mcSignOffRepo.findDepartmentByUserId(mcsoUser(req));
+		    if (departments == null || reportDateStr == null || timeperiod == null) return open;
+		    String tp = timeperiod.trim().toUpperCase();
+		    for (String dept : departments.split(",")) {
+		        if (dept.trim().isEmpty()) continue;
+		        for (Map.Entry<String, Set<String>> e : mcsoDeptCells(dept.trim()).entrySet()) {
+		            if (e.getValue().isEmpty()) continue;
+		            Map<String, String> verify = new HashMap<>();
+		            for (Object[] r : mcSignOffRepo.findCellStates(e.getKey(), reportDateStr, tp)) {
+		                verify.put(String.valueOf(r[0]), r[2] == null ? "" : String.valueOf(r[2]));
+		            }
+		            for (String c : e.getValue()) {
+		                if (verify.containsKey(c) && !"Y".equals(verify.get(c))) open.add(c);
+		            }
+		        }
+		    }
+		    return open;
+		}
+
+		private boolean mcsoIsExecAction(HttpServletRequest req, String execRole, String source) {
+			String designation = (String) req.getSession().getAttribute("DESIGNATION");
+			if (designation == null) return false;
+			String d = designation.trim().toUpperCase();
+			if (!"CRO".equals(d) && !"CCO".equals(d)) return false;
+			return (execRole != null && d.equalsIgnoreCase(execRole.trim())) || "System Auto-Revert".equals(source);
+		}
 
 		private String mcsoUser(HttpServletRequest req) {
 			return (String) req.getSession().getAttribute("USERID");
@@ -2953,6 +3023,16 @@ public class RT_MC_NavigationController {
 			}
 			return ResponseEntity.ok(out);
 		}
+		
+		@GetMapping("/mcsignoff/lock")
+		public ResponseEntity<Map<String, Object>> mcsoLock(@RequestParam("reportDate") String reportDateStr,
+		        @RequestParam("timeperiod") String timeperiod, HttpServletRequest req) throws java.text.ParseException {
+		    Map<String, Object> out = new LinkedHashMap<>();
+		    boolean locked = mcsoIsLocked(req, reportDateStr, timeperiod);
+		    out.put("locked", locked);
+		    out.put("openCells", locked ? new ArrayList<String>(mcsoOpenCells(req, reportDateStr, timeperiod)) : new ArrayList<String>());
+		    return ResponseEntity.ok(out);
+		}
 
 		/** Data for the pop-up: one row, the logged-in checker's own department only. */
 		@GetMapping("/mcsignoff/data")
@@ -3055,10 +3135,15 @@ public class RT_MC_NavigationController {
 					}
 					int dataPoints = mcsoDeptDataPoints(dept);
 
-				// every click on Submit adds a NEW row; earlier sign-off rows of this department are kept as they are
-				RT_MC_DEPARTMENT_SIGNOFF_ENTITY e = new RT_MC_DEPARTMENT_SIGNOFF_ENTITY();
-				e.setId(mcSignOffRepo.findMaxId().add(BigDecimal.ONE));
-					e.setFormMode("ALL");                                          // single sign-off for all the tables
+				// one row per department, report date and period: a new sign off replaces the earlier values of that row
+				RT_MC_DEPARTMENT_SIGNOFF_ENTITY e = mcSignOffRepo
+						.findFirstByFormModeAndReportDateAndTimeperiodAndDepartmentIgnoreCaseAndDelFlgOrderByIdDesc(
+									"ALL", reportDate, timeperiod, dept.trim(), "N");
+				if (e == null) {
+					e = new RT_MC_DEPARTMENT_SIGNOFF_ENTITY();
+					e.setId(mcSignOffRepo.findMaxId().add(BigDecimal.ONE));
+				}
+				e.setFormMode("ALL");                                          // single sign-off for all the tables
 				e.setReportDate(reportDate);
 				e.setTimeperiod(timeperiod);
 				e.setDelFlg("N");
@@ -3078,6 +3163,15 @@ public class RT_MC_NavigationController {
 				e.setAction("VERIFY");
 				e.setEntityFlg("Y");                                       // verified
 				mcSignOffRepo.save(e);
+				
+				for (RT_MC_DEPARTMENT_SIGNOFF_ENTITY other : mcSignOffRepo
+						.findByFormModeAndReportDateAndTimeperiodAndDelFlgOrderByDepartmentAscCheckerDatetimeDescIdDesc("ALL", reportDate, timeperiod, "N")) {
+					if (other.getDepartment() != null && other.getDepartment().trim().equalsIgnoreCase(dept.trim())
+							&& other.getId() != null && !other.getId().equals(e.getId())) {
+						other.setDelFlg("Y");
+						mcSignOffRepo.save(other);
+					}
+				}
 
 				McSoPdfRow r = new McSoPdfRow();
 				r.department = dept;
@@ -3125,7 +3219,12 @@ public class RT_MC_NavigationController {
 		}
 		
 		@GetMapping("/DeptSignOffStatus")
-		public String deptSignOffStatusPage(Model md) {          // same Model type as RT_MC_Reports uses
+		public String deptSignOffStatusPage(Model md,
+		        @org.springframework.web.bind.annotation.SessionAttribute(name = "DOMAINID", required = false) String domainId) {
+		    if (domainId == null || !domainId.contains("MC-MC_DeptSignOff")) {
+		        throw new org.springframework.web.server.ResponseStatusException(
+		                org.springframework.http.HttpStatus.FORBIDDEN);
+		    }
 		    String reportDate = null, timeperiod = null;
 		    Map<String, Object> latest = RT_MC_TABLE1_REPO.findLatestReportDateAndTimeperiod();
 		    if (latest != null && !latest.isEmpty()) {
@@ -3147,9 +3246,18 @@ public class RT_MC_NavigationController {
 		    List<Map<String, Object>> out = new ArrayList<>();
 		    int sno = 0;
 		    Set<String> seenDepts = new HashSet<>();                 // departments already added
-		    for (RT_MC_DEPARTMENT_SIGNOFF_ENTITY e : mcSignOffRepo
-		            .findByFormModeAndReportDateAndTimeperiodAndDelFlgOrderByDepartmentAscCheckerDatetimeDescIdDesc(
-		                    "ALL", rd, timeperiod.trim().toUpperCase(), "N")) {
+		    List<RT_MC_DEPARTMENT_SIGNOFF_ENTITY> found = new ArrayList<>();
+		    for (String tpKey : new String[] { "QUARTERLY", "YEARLY" }) {
+		        found.addAll(mcSignOffRepo
+		                .findByFormModeAndReportDateAndTimeperiodAndDelFlgOrderByDepartmentAscCheckerDatetimeDescIdDesc(
+		                        "ALL", rd, tpKey, "N"));
+		    }
+		    found.sort(java.util.Comparator
+		            .comparing((RT_MC_DEPARTMENT_SIGNOFF_ENTITY x) -> x.getDepartment() == null ? "" : x.getDepartment().trim().toUpperCase())
+		            .thenComparing(x -> x.getCheckerDatetime() == null ? new Date(0) : x.getCheckerDatetime(),
+		                    java.util.Comparator.reverseOrder())
+		            .thenComparing(x -> x.getId() == null ? BigDecimal.ZERO : x.getId(), java.util.Comparator.reverseOrder()));
+		    for (RT_MC_DEPARTMENT_SIGNOFF_ENTITY e : found) {
 		        // sorted by department, then newest first: the first row of a department is its last sign-off
 		        String deptKey = e.getDepartment() == null ? "" : e.getDepartment().trim().toUpperCase();
 		        if (!seenDepts.add(deptKey)) continue;               // older sign-off of the same department: skip

@@ -14,7 +14,7 @@
  .static-back-btn{background:#fff;border:none;color:#ff7b00;font-size:16px;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;margin-right:10px;text-decoration:none;transition:background-color .25s ease,transform .15s ease;cursor:pointer}
  .static-back-btn:hover{background:#ff7b00;color:#fff;transform:scale(1.08);box-shadow:0 0 0 2px #fff}
  .static-back-btn:active{transform:scale(.95)}
- .wrap{padding:6px 18px 18px;overflow-x:auto}
+ .wrap{padding:24px 18px 18px;overflow-x:auto}
  #empty{display:none;text-align:center;padding:20px;color:#666}
 
  /* one section per department */
@@ -116,33 +116,23 @@ function loadList(reportDate,timeperiod){
     .then(function(r){return r.json();}).then(render);
 }
 
-/* group the rows by department: a heading, then that department's own table */
+/* one single table: the departments listed one by one, with a Department column */
 function render(rows){
-  var groups={}, order=[];
-  rows.forEach(function(r){
-    if(!groups[r.department]){groups[r.department]=[];order.push(r.department);}
-    groups[r.department].push(r);
+  var h='<table><thead><tr><th>S.No</th><th>Department</th><th>Data Points</th><th>Maker</th><th>Maker Date and Time</th>'
+   +'<th>Checker</th><th>Checker Date and Time</th><th>Department Head<br>Name &amp; Date and Time</th>'
+   +'<th>Evidence Uploaded</th></tr></thead><tbody>';
+  rows.forEach(function(r,i){
+    h+='<tr><td style="text-align:center">'+(i+1)+'</td>'
+     +'<td style="text-align:center">'+esc(r.department)+'</td>'
+     +'<td style="text-align:center">'+esc(r.dataPoints)+'</td>'
+     +'<td>'+nl(r.maker)+'</td><td>'+esc(r.makerDateTime)+'</td>'
+     +'<td>'+nl(r.checker)+'</td><td>'+esc(r.checkerDateTime)+'</td>'
+     +'<td>'+(r.deptHead?nl(r.deptHead)+'<br>'+esc(r.deptHeadDateTime):'')+'</td>'
+     +'<td style="text-align:center">'+esc(r.evidence)+'</td></tr>';
   });
+  h+='</tbody></table>';
 
-  var h='';
-  order.forEach(function(dept){
-    var list=groups[dept];
-    h+='<div class="dh"><b>'+esc(dept)+'</b><span>'+list.length+(list.length===1?' sign-off':' sign-offs')+'</span></div>';
-    h+='<table><thead><tr><th>S.No</th><th>Data Points</th><th>Maker</th><th>Maker Date and Time</th>'
-     +'<th>Checker</th><th>Checker Date and Time</th><th>Department Head<br>Name &amp; Date and Time</th>'
-     +'<th>Evidence Uploaded</th></tr></thead><tbody>';
-    list.forEach(function(r,i){
-      h+='<tr><td style="text-align:center">'+(i+1)+'</td>'
-       +'<td style="text-align:center">'+esc(r.dataPoints)+'</td>'
-       +'<td>'+nl(r.maker)+'</td><td>'+esc(r.makerDateTime)+'</td>'
-       +'<td>'+nl(r.checker)+'</td><td>'+esc(r.checkerDateTime)+'</td>'
-       +'<td>'+(r.deptHead?nl(r.deptHead)+'<br>'+esc(r.deptHeadDateTime):'')+'</td>'
-       +'<td style="text-align:center">'+esc(r.evidence)+'</td></tr>';
-    });
-    h+='</tbody></table>';
-  });
-
-  document.getElementById('out').innerHTML=h;
+  document.getElementById('out').innerHTML=rows.length?h:'';
   document.getElementById('empty').style.display=rows.length?'none':'block';
 }
 
