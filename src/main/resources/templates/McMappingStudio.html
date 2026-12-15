@@ -712,7 +712,7 @@
 						<option th:each="entry : ${formModes}" th:value="${entry.key}" th:text="${entry.value}"></option>
 					</select>
 					<input type="text" id="rulesKeywordFilter" class="form-control form-control-sm" style="width: 220px;"
-						placeholder="Filter by Rule ID, cell, formula..." />
+						placeholder="Filter by Rule ID, name, cell, formula..." />
 				</div>
 			</div>
 
@@ -721,6 +721,7 @@
 					<thead>
 						<tr>
 							<th>Rule ID</th>
+							<th>Rule Name</th>
 							<th>Target Table</th>
 							<th>Target Cell</th>
 							<th>Formula Preview</th>
@@ -732,7 +733,7 @@
 					</thead>
 					<tbody id="rulesTableBody">
 						<tr>
-							<td colspan="8" class="text-center text-muted py-3">Loading mapping rules...</td>
+							<td colspan="9" class="text-center text-muted py-3">Loading mapping rules...</td>
 						</tr>
 					</tbody>
 				</table>
@@ -1279,11 +1280,15 @@
 			});
 
 			if (filtered.length === 0) {
-				tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-3">No mapping rules match your filter.</td></tr>';
+				tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-3">No mapping rules match your filter.</td></tr>';
 				return;
 			}
 
 			tbody.innerHTML = filtered.map(r => {
+				const ruleNameVal = (r.ruleName && String(r.ruleName).trim() !== '') ? String(r.ruleName).trim() : '';
+				const ruleNameCell = ruleNameVal
+					? escHtml(ruleNameVal)
+					: '<span class="text-muted">Default</span>';
 				const allocWarn = r.isDeptAllocated
 					? ` <span class="badge badge-warning" title="Allocated to ${escHtml(r.deptAllocation)}">Dept: ${escHtml(r.deptAllocation)}</span>`
 					: '';
@@ -1294,6 +1299,7 @@
 				const nextFlg = r.activeFlg === 'Y' ? 'N' : 'Y';
 				return `<tr>
 					<td><b>${escHtml(r.ruleId)}</b></td>
+					<td>${ruleNameCell}</td>
 					<td>${escHtml(r.targetFormLabel || r.targetFormMode)}</td>
 					<td><code>${escHtml(r.targetCell)}</code>${allocWarn}</td>
 					<td class="raw-code">${escHtml(r.formulaExpr)}</td>
