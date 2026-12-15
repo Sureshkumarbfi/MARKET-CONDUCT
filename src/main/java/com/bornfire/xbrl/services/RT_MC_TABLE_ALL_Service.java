@@ -13,12 +13,15 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -89,6 +92,8 @@ public class RT_MC_TABLE_ALL_Service {
 	RT_MC_DATA_RECORD_REPO RT_MC_DATA_RECORD_REPO;
 	@Autowired
 	RT_MC_Description_Repo RT_MC_Description_Repo;
+	@Autowired
+	RT_MC_MAPPING_RULES_REPO rtMcMappingRulesRepo;
 
 	String templateFileName = "1.Main_RBS_MC_Bank of Baroda_Annual_Data Submission.xlsx";
 
@@ -105,6 +110,8 @@ public class RT_MC_TABLE_ALL_Service {
 		// carry labels or text in their cells, so they keep the original writing. Only the values download is calculated.
 		MC_DEPT_SHEET_DOWNLOAD.set("DEPT".equalsIgnoreCase(branch)
 				|| (reportOption != null && !reportOption.trim().isEmpty() && !reportOption.toLowerCase().startsWith("values_")));
+		MC_IS_DIFF_DOWNLOAD.set(reportOption != null && reportOption.toLowerCase().startsWith("diff_"));
+		MC_ACTIVE_MAPPED_BY_MODE.set(loadActiveMappedTargetsByMode());
 		if (specialValues != null && !specialValues.trim().isEmpty()) {
 			logger.info("MC download jobId={} path=not-applicability specialValues={}", jobId, specialValues);
 			setMcProgress(progressMap, jobId, 10);
@@ -235,6 +242,9 @@ public class RT_MC_TABLE_ALL_Service {
 			throw e;
 		} finally {
 			MC_DEPT_SHEET_DOWNLOAD.remove();
+			MC_IS_DIFF_DOWNLOAD.remove();
+			MC_ACTIVE_MAPPED_BY_MODE.remove();
+			MC_CURRENT_EXPORT_MODE.remove();
 		}
 	}
 
@@ -1409,62 +1419,62 @@ public class RT_MC_TABLE_ALL_Service {
 					if (row == null) {
 						row = sheet.createRow(21);
 					}
-					writeTotalCellIfAllocated(row, 5, record2.getR22_NO_WO_SD(), deptRecord2 != null ? deptRecord2.getR22_NO_WO_SD() : null, createHelper);
-					writeTotalCellIfAllocated(row, 6, record2.getR22_NO_CON_POD_SD(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_POD_SD() : null, createHelper);
-					writeTotalCellIfAllocated(row, 7, record2.getR22_NO_CON_UNAU_SP_TP(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_UNAU_SP_TP() : null, createHelper);
-					writeTotalCellIfAllocated(row, 8, record2.getR22_NO_CON_45_50(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_45_50() : null, createHelper);
-					writeTotalCellIfAllocated(row, 9, record2.getR22_NO_CON_50(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_50() : null, createHelper);
-					writeTotalCellIfAllocated(row, 10, record2.getR22_NO_OF_LES_50(), deptRecord2 != null ? deptRecord2.getR22_NO_OF_LES_50() : null, createHelper);
-					writeTotalCellIfAllocated(row, 11, record2.getR22_NO_OF_BNK_18(), deptRecord2 != null ? deptRecord2.getR22_NO_OF_BNK_18() : null, createHelper);
-					writeTotalCellIfAllocated(row, 12, record2.getR22_NO_OF_BNK_18_25(), deptRecord2 != null ? deptRecord2.getR22_NO_OF_BNK_18_25() : null, createHelper);
-					writeTotalCellIfAllocated(row, 13, record2.getR22_NO_OF_BNK_26_35(), deptRecord2 != null ? deptRecord2.getR22_NO_OF_BNK_26_35() : null, createHelper);
-					writeTotalCellIfAllocated(row, 14, record2.getR22_NO_OF_BNK_36_50(), deptRecord2 != null ? deptRecord2.getR22_NO_OF_BNK_36_50() : null, createHelper);
-					writeTotalCellIfAllocated(row, 15, record2.getR22_NO_CON_BNK_50(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_BNK_50() : null, createHelper);
-					writeTotalCellIfAllocated(row, 16, record2.getR22_NO_CON_SAL_SPD(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_SAL_SPD() : null, createHelper);
-					writeTotalCellIfAllocated(row, 17, record2.getR22_NO_CON_BUS_SPD(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_BUS_SPD() : null, createHelper);
-					writeTotalCellIfAllocated(row, 18, record2.getR22_NO_CON_PRO_SPD(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_PRO_SPD() : null, createHelper);
-					writeTotalCellIfAllocated(row, 19, record2.getR22_NO_CON_INC_5K(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_INC_5K() : null, createHelper);
-					writeTotalCellIfAllocated(row, 20, record2.getR22_NO_CON_INC_5K_10K(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_INC_5K_10K() : null, createHelper);
-					writeTotalCellIfAllocated(row, 21, record2.getR22_NO_CON_INC_10K_20K(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_INC_10K_20K() : null, createHelper);
-					writeTotalCellIfAllocated(row, 22, record2.getR22_NO_CON_INC_20K_35K(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_INC_20K_35K() : null, createHelper);
-					writeTotalCellIfAllocated(row, 23, record2.getR22_NO_CON_INC_35K(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_INC_35K() : null, createHelper);
-					writeTotalCellIfAllocated(row, 24, record2.getR22_NO_CON_BEL_SCL(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_BEL_SCL() : null, createHelper);
-					writeTotalCellIfAllocated(row, 25, record2.getR22_NO_CON_BAC(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_BAC() : null, createHelper);
-					writeTotalCellIfAllocated(row, 26, record2.getR22_NO_CON_ABV_MAS(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_ABV_MAS() : null, createHelper);
-					writeTotalCellIfAllocated(row, 27, record2.getR22_NO_CON_ABU_KYC(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_ABU_KYC() : null, createHelper);
-					writeTotalCellIfAllocated(row, 28, record2.getR22_NO_CON_DUB_KYC(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_DUB_KYC() : null, createHelper);
-					writeTotalCellIfAllocated(row, 29, record2.getR22_NO_CON_SHJ_KYC(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_SHJ_KYC() : null, createHelper);
-					writeTotalCellIfAllocated(row, 30, record2.getR22_NO_CON_AJM_KYC(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_AJM_KYC() : null, createHelper);
-					writeTotalCellIfAllocated(row, 31, record2.getR22_NO_CON_FUJ_KYC(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_FUJ_KYC() : null, createHelper);
-					writeTotalCellIfAllocated(row, 32, record2.getR22_NO_CON_RAK_KYC(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_RAK_KYC() : null, createHelper);
-					writeTotalCellIfAllocated(row, 33, record2.getR22_NO_CON_UAQ_KYC(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_UAQ_KYC() : null, createHelper);
-					writeTotalCellIfAllocated(row, 34, record2.getR22_NO_CON_RET(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_RET() : null, createHelper);
-					writeTotalCellIfAllocated(row, 35, record2.getR22_NO_CON_DBR_LIM(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_DBR_LIM() : null, createHelper);
-					writeTotalCellIfAllocated(row, 36, record2.getR22_NO_UAE_CON_SPC_TP(), deptRecord2 != null ? deptRecord2.getR22_NO_UAE_CON_SPC_TP() : null, createHelper);
-					writeTotalCellIfAllocated(row, 37, record2.getR22_NO_UAE_CON_NLS(), deptRecord2 != null ? deptRecord2.getR22_NO_UAE_CON_NLS() : null, createHelper);
-					writeTotalCellIfAllocated(row, 38, record2.getR22_VAL_LOS_AED(), deptRecord2 != null ? deptRecord2.getR22_VAL_LOS_AED() : null, createHelper);
-					writeTotalCellIfAllocated(row, 39, record2.getR22_NO_CON_ONB_90(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_ONB_90() : null, createHelper);
-					writeTotalCellIfAllocated(row, 40, record2.getR22_NO_CON_BAL_PAY(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_BAL_PAY() : null, createHelper);
-					writeTotalCellIfAllocated(row, 41, record2.getR22_NO_CON_BAL_SPC_TP(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_BAL_SPC_TP() : null, createHelper);
-					writeTotalCellIfAllocated(row, 42, record2.getR22_NO_CON_DEBT(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_DEBT() : null, createHelper);
-					writeTotalCellIfAllocated(row, 43, record2.getR22_NO_CON_ONB_REF(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_ONB_REF() : null, createHelper);
-					writeTotalCellIfAllocated(row, 44, record2.getR22_NO_CON_ONB_AGE(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_ONB_AGE() : null, createHelper);
-					writeTotalCellIfAllocated(row, 45, record2.getR22_NO_CON_AFF_UNAU(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_AFF_UNAU() : null, createHelper);
-					writeTotalCellIfAllocated(row, 46, record2.getR22_NO_OF_ACCS_POD(), deptRecord2 != null ? deptRecord2.getR22_NO_OF_ACCS_POD() : null, createHelper);
-					writeTotalCellIfAllocated(row, 47, record2.getR22_NO_DEL_CON(), deptRecord2 != null ? deptRecord2.getR22_NO_DEL_CON() : null, createHelper);
-					writeTotalCellIfAllocated(row, 48, record2.getR22_NO_INS_FUN_LFI(), deptRecord2 != null ? deptRecord2.getR22_NO_INS_FUN_LFI() : null, createHelper);
-					writeTotalCellIfAllocated(row, 49, record2.getR22_NO_CON_COL_FIN(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_COL_FIN() : null, createHelper);
-					writeTotalCellIfAllocated(row, 50, record2.getR22_TOT_NO_NEW_FIN(), deptRecord2 != null ? deptRecord2.getR22_TOT_NO_NEW_FIN() : null, createHelper);
-					writeTotalCellIfAllocated(row, 51, record2.getR22_TOT_NO_NEW_NOSGN(), deptRecord2 != null ? deptRecord2.getR22_TOT_NO_NEW_NOSGN() : null, createHelper);
-					writeTotalCellIfAllocated(row, 52, record2.getR22_NO_CON_START(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_START() : null, createHelper);
-					writeTotalCellIfAllocated(row, 53, record2.getR22_NO_NEW_CON_ONBO(), deptRecord2 != null ? deptRecord2.getR22_NO_NEW_CON_ONBO() : null, createHelper);
-					writeTotalCellIfAllocated(row, 54, record2.getR22_NO_CON_DEBT_COUN(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_DEBT_COUN() : null, createHelper);
-					writeTotalCellIfAllocated(row, 55, record2.getR22_NO_CON_DEL_NPA(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_DEL_NPA() : null, createHelper);
-					writeTotalCellIfAllocated(row, 56, record2.getR22_NO_CON_GOV_50(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_GOV_50() : null, createHelper);
-					writeTotalCellIfAllocated(row, 57, record2.getR22_NO_SME_SOLE(), deptRecord2 != null ? deptRecord2.getR22_NO_SME_SOLE() : null, createHelper);
-					writeTotalCellIfAllocated(row, 58, record2.getR22_NO_CON_TAG_VUL(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_TAG_VUL() : null, createHelper);
-					writeTotalCellIfAllocated(row, 59, record2.getR22_NO_NEW_CON_ONB_GNP(), deptRecord2 != null ? deptRecord2.getR22_NO_NEW_CON_ONB_GNP() : null, createHelper);
-					writeTotalCellIfAllocated(row, 60, record2.getR22_NO_CON_END(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_END() : null, createHelper);
+					writeTotalCellIfAllocated(row, 5, record2.getR22_NO_WO_SD(), deptRecord2 != null ? deptRecord2.getR22_NO_WO_SD() : null, createHelper, "R22_NO_WO_SD");
+					writeTotalCellIfAllocated(row, 6, record2.getR22_NO_CON_POD_SD(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_POD_SD() : null, createHelper, "R22_NO_CON_POD_SD");
+					writeTotalCellIfAllocated(row, 7, record2.getR22_NO_CON_UNAU_SP_TP(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_UNAU_SP_TP() : null, createHelper, "R22_NO_CON_UNAU_SP_TP");
+					writeTotalCellIfAllocated(row, 8, record2.getR22_NO_CON_45_50(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_45_50() : null, createHelper, "R22_NO_CON_45_50");
+					writeTotalCellIfAllocated(row, 9, record2.getR22_NO_CON_50(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_50() : null, createHelper, "R22_NO_CON_50");
+					writeTotalCellIfAllocated(row, 10, record2.getR22_NO_OF_LES_50(), deptRecord2 != null ? deptRecord2.getR22_NO_OF_LES_50() : null, createHelper, "R22_NO_OF_LES_50");
+					writeTotalCellIfAllocated(row, 11, record2.getR22_NO_OF_BNK_18(), deptRecord2 != null ? deptRecord2.getR22_NO_OF_BNK_18() : null, createHelper, "R22_NO_OF_BNK_18");
+					writeTotalCellIfAllocated(row, 12, record2.getR22_NO_OF_BNK_18_25(), deptRecord2 != null ? deptRecord2.getR22_NO_OF_BNK_18_25() : null, createHelper, "R22_NO_OF_BNK_18_25");
+					writeTotalCellIfAllocated(row, 13, record2.getR22_NO_OF_BNK_26_35(), deptRecord2 != null ? deptRecord2.getR22_NO_OF_BNK_26_35() : null, createHelper, "R22_NO_OF_BNK_26_35");
+					writeTotalCellIfAllocated(row, 14, record2.getR22_NO_OF_BNK_36_50(), deptRecord2 != null ? deptRecord2.getR22_NO_OF_BNK_36_50() : null, createHelper, "R22_NO_OF_BNK_36_50");
+					writeTotalCellIfAllocated(row, 15, record2.getR22_NO_CON_BNK_50(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_BNK_50() : null, createHelper, "R22_NO_CON_BNK_50");
+					writeTotalCellIfAllocated(row, 16, record2.getR22_NO_CON_SAL_SPD(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_SAL_SPD() : null, createHelper, "R22_NO_CON_SAL_SPD");
+					writeTotalCellIfAllocated(row, 17, record2.getR22_NO_CON_BUS_SPD(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_BUS_SPD() : null, createHelper, "R22_NO_CON_BUS_SPD");
+					writeTotalCellIfAllocated(row, 18, record2.getR22_NO_CON_PRO_SPD(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_PRO_SPD() : null, createHelper, "R22_NO_CON_PRO_SPD");
+					writeTotalCellIfAllocated(row, 19, record2.getR22_NO_CON_INC_5K(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_INC_5K() : null, createHelper, "R22_NO_CON_INC_5K");
+					writeTotalCellIfAllocated(row, 20, record2.getR22_NO_CON_INC_5K_10K(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_INC_5K_10K() : null, createHelper, "R22_NO_CON_INC_5K_10K");
+					writeTotalCellIfAllocated(row, 21, record2.getR22_NO_CON_INC_10K_20K(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_INC_10K_20K() : null, createHelper, "R22_NO_CON_INC_10K_20K");
+					writeTotalCellIfAllocated(row, 22, record2.getR22_NO_CON_INC_20K_35K(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_INC_20K_35K() : null, createHelper, "R22_NO_CON_INC_20K_35K");
+					writeTotalCellIfAllocated(row, 23, record2.getR22_NO_CON_INC_35K(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_INC_35K() : null, createHelper, "R22_NO_CON_INC_35K");
+					writeTotalCellIfAllocated(row, 24, record2.getR22_NO_CON_BEL_SCL(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_BEL_SCL() : null, createHelper, "R22_NO_CON_BEL_SCL");
+					writeTotalCellIfAllocated(row, 25, record2.getR22_NO_CON_BAC(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_BAC() : null, createHelper, "R22_NO_CON_BAC");
+					writeTotalCellIfAllocated(row, 26, record2.getR22_NO_CON_ABV_MAS(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_ABV_MAS() : null, createHelper, "R22_NO_CON_ABV_MAS");
+					writeTotalCellIfAllocated(row, 27, record2.getR22_NO_CON_ABU_KYC(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_ABU_KYC() : null, createHelper, "R22_NO_CON_ABU_KYC");
+					writeTotalCellIfAllocated(row, 28, record2.getR22_NO_CON_DUB_KYC(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_DUB_KYC() : null, createHelper, "R22_NO_CON_DUB_KYC");
+					writeTotalCellIfAllocated(row, 29, record2.getR22_NO_CON_SHJ_KYC(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_SHJ_KYC() : null, createHelper, "R22_NO_CON_SHJ_KYC");
+					writeTotalCellIfAllocated(row, 30, record2.getR22_NO_CON_AJM_KYC(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_AJM_KYC() : null, createHelper, "R22_NO_CON_AJM_KYC");
+					writeTotalCellIfAllocated(row, 31, record2.getR22_NO_CON_FUJ_KYC(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_FUJ_KYC() : null, createHelper, "R22_NO_CON_FUJ_KYC");
+					writeTotalCellIfAllocated(row, 32, record2.getR22_NO_CON_RAK_KYC(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_RAK_KYC() : null, createHelper, "R22_NO_CON_RAK_KYC");
+					writeTotalCellIfAllocated(row, 33, record2.getR22_NO_CON_UAQ_KYC(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_UAQ_KYC() : null, createHelper, "R22_NO_CON_UAQ_KYC");
+					writeTotalCellIfAllocated(row, 34, record2.getR22_NO_CON_RET(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_RET() : null, createHelper, "R22_NO_CON_RET");
+					writeTotalCellIfAllocated(row, 35, record2.getR22_NO_CON_DBR_LIM(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_DBR_LIM() : null, createHelper, "R22_NO_CON_DBR_LIM");
+					writeTotalCellIfAllocated(row, 36, record2.getR22_NO_UAE_CON_SPC_TP(), deptRecord2 != null ? deptRecord2.getR22_NO_UAE_CON_SPC_TP() : null, createHelper, "R22_NO_UAE_CON_SPC_TP");
+					writeTotalCellIfAllocated(row, 37, record2.getR22_NO_UAE_CON_NLS(), deptRecord2 != null ? deptRecord2.getR22_NO_UAE_CON_NLS() : null, createHelper, "R22_NO_UAE_CON_NLS");
+					writeTotalCellIfAllocated(row, 38, record2.getR22_VAL_LOS_AED(), deptRecord2 != null ? deptRecord2.getR22_VAL_LOS_AED() : null, createHelper, "R22_VAL_LOS_AED");
+					writeTotalCellIfAllocated(row, 39, record2.getR22_NO_CON_ONB_90(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_ONB_90() : null, createHelper, "R22_NO_CON_ONB_90");
+					writeTotalCellIfAllocated(row, 40, record2.getR22_NO_CON_BAL_PAY(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_BAL_PAY() : null, createHelper, "R22_NO_CON_BAL_PAY");
+					writeTotalCellIfAllocated(row, 41, record2.getR22_NO_CON_BAL_SPC_TP(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_BAL_SPC_TP() : null, createHelper, "R22_NO_CON_BAL_SPC_TP");
+					writeTotalCellIfAllocated(row, 42, record2.getR22_NO_CON_DEBT(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_DEBT() : null, createHelper, "R22_NO_CON_DEBT");
+					writeTotalCellIfAllocated(row, 43, record2.getR22_NO_CON_ONB_REF(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_ONB_REF() : null, createHelper, "R22_NO_CON_ONB_REF");
+					writeTotalCellIfAllocated(row, 44, record2.getR22_NO_CON_ONB_AGE(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_ONB_AGE() : null, createHelper, "R22_NO_CON_ONB_AGE");
+					writeTotalCellIfAllocated(row, 45, record2.getR22_NO_CON_AFF_UNAU(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_AFF_UNAU() : null, createHelper, "R22_NO_CON_AFF_UNAU");
+					writeTotalCellIfAllocated(row, 46, record2.getR22_NO_OF_ACCS_POD(), deptRecord2 != null ? deptRecord2.getR22_NO_OF_ACCS_POD() : null, createHelper, "R22_NO_OF_ACCS_POD");
+					writeTotalCellIfAllocated(row, 47, record2.getR22_NO_DEL_CON(), deptRecord2 != null ? deptRecord2.getR22_NO_DEL_CON() : null, createHelper, "R22_NO_DEL_CON");
+					writeTotalCellIfAllocated(row, 48, record2.getR22_NO_INS_FUN_LFI(), deptRecord2 != null ? deptRecord2.getR22_NO_INS_FUN_LFI() : null, createHelper, "R22_NO_INS_FUN_LFI");
+					writeTotalCellIfAllocated(row, 49, record2.getR22_NO_CON_COL_FIN(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_COL_FIN() : null, createHelper, "R22_NO_CON_COL_FIN");
+					writeTotalCellIfAllocated(row, 50, record2.getR22_TOT_NO_NEW_FIN(), deptRecord2 != null ? deptRecord2.getR22_TOT_NO_NEW_FIN() : null, createHelper, "R22_TOT_NO_NEW_FIN");
+					writeTotalCellIfAllocated(row, 51, record2.getR22_TOT_NO_NEW_NOSGN(), deptRecord2 != null ? deptRecord2.getR22_TOT_NO_NEW_NOSGN() : null, createHelper, "R22_TOT_NO_NEW_NOSGN");
+					writeTotalCellIfAllocated(row, 52, record2.getR22_NO_CON_START(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_START() : null, createHelper, "R22_NO_CON_START");
+					writeTotalCellIfAllocated(row, 53, record2.getR22_NO_NEW_CON_ONBO(), deptRecord2 != null ? deptRecord2.getR22_NO_NEW_CON_ONBO() : null, createHelper, "R22_NO_NEW_CON_ONBO");
+					writeTotalCellIfAllocated(row, 54, record2.getR22_NO_CON_DEBT_COUN(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_DEBT_COUN() : null, createHelper, "R22_NO_CON_DEBT_COUN");
+					writeTotalCellIfAllocated(row, 55, record2.getR22_NO_CON_DEL_NPA(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_DEL_NPA() : null, createHelper, "R22_NO_CON_DEL_NPA");
+					writeTotalCellIfAllocated(row, 56, record2.getR22_NO_CON_GOV_50(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_GOV_50() : null, createHelper, "R22_NO_CON_GOV_50");
+					writeTotalCellIfAllocated(row, 57, record2.getR22_NO_SME_SOLE(), deptRecord2 != null ? deptRecord2.getR22_NO_SME_SOLE() : null, createHelper, "R22_NO_SME_SOLE");
+					writeTotalCellIfAllocated(row, 58, record2.getR22_NO_CON_TAG_VUL(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_TAG_VUL() : null, createHelper, "R22_NO_CON_TAG_VUL");
+					writeTotalCellIfAllocated(row, 59, record2.getR22_NO_NEW_CON_ONB_GNP(), deptRecord2 != null ? deptRecord2.getR22_NO_NEW_CON_ONB_GNP() : null, createHelper, "R22_NO_NEW_CON_ONB_GNP");
+					writeTotalCellIfAllocated(row, 60, record2.getR22_NO_CON_END(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_END() : null, createHelper, "R22_NO_CON_END");
 
 
 				}
@@ -2268,46 +2278,46 @@ public class RT_MC_TABLE_ALL_Service {
 					if (row == null) {
 						row = sheet.createRow(21);
 					}
-					writeTotalCellIfAllocated(row, 5, record.getR22_NO_COM_SPC_TP(), deptRecord != null ? deptRecord.getR22_NO_COM_SPC_TP() : null, createHelper);
-					writeTotalCellIfAllocated(row, 6, record.getR22_NO_COM_PEN(), deptRecord != null ? deptRecord.getR22_NO_COM_PEN() : null, createHelper);
-					writeTotalCellIfAllocated(row, 7, record.getR22_AMT_FIN_AED(), deptRecord != null ? deptRecord.getR22_AMT_FIN_AED() : null, createHelper);
-					writeTotalCellIfAllocated(row, 8, record.getR22_NO_COM_ADV_FEES(), deptRecord != null ? deptRecord.getR22_NO_COM_ADV_FEES() : null, createHelper);
-					writeTotalCellIfAllocated(row, 9, record.getR22_NO_COM_DET_SPC_PT(), deptRecord != null ? deptRecord.getR22_NO_COM_DET_SPC_PT() : null, createHelper);
-					writeTotalCellIfAllocated(row, 10, record.getR22_NO_COM_DEBT(), deptRecord != null ? deptRecord.getR22_NO_COM_DEBT() : null, createHelper);
-					writeTotalCellIfAllocated(row, 11, record.getR22_NO_COM_AGNT(), deptRecord != null ? deptRecord.getR22_NO_COM_AGNT() : null, createHelper);
-					writeTotalCellIfAllocated(row, 12, record.getR22_NO_COM_MISSEL(), deptRecord != null ? deptRecord.getR22_NO_COM_MISSEL() : null, createHelper);
-					writeTotalCellIfAllocated(row, 13, record.getR22_NO_COM_FILCOM(), deptRecord != null ? deptRecord.getR22_NO_COM_FILCOM() : null, createHelper);
-					writeTotalCellIfAllocated(row, 14, record.getR22_NO_COM_PRO_SER(), deptRecord != null ? deptRecord.getR22_NO_COM_PRO_SER() : null, createHelper);
-					writeTotalCellIfAllocated(row, 15, record.getR22_NO_ASO_PROD(), deptRecord != null ? deptRecord.getR22_NO_ASO_PROD() : null, createHelper);
-					writeTotalCellIfAllocated(row, 16, record.getR22_NO_CON_PHN(), deptRecord != null ? deptRecord.getR22_NO_CON_PHN() : null, createHelper);
-					writeTotalCellIfAllocated(row, 17, record.getR22_NO_CON_WEB(), deptRecord != null ? deptRecord.getR22_NO_CON_WEB() : null, createHelper);
-					writeTotalCellIfAllocated(row, 18, record.getR22_NO_CON_BNK(), deptRecord != null ? deptRecord.getR22_NO_CON_BNK() : null, createHelper);
-					writeTotalCellIfAllocated(row, 19, record.getR22_NO_OUT_UNRES(), deptRecord != null ? deptRecord.getR22_NO_OUT_UNRES() : null, createHelper);
-					writeTotalCellIfAllocated(row, 20, record.getR22_NO_COM_RES_CON(), deptRecord != null ? deptRecord.getR22_NO_COM_RES_CON() : null, createHelper);
-					writeTotalCellIfAllocated(row, 21, record.getR22_NO_RES_30_COM(), deptRecord != null ? deptRecord.getR22_NO_RES_30_COM() : null, createHelper);
-					writeTotalCellIfAllocated(row, 22, record.getR22_AVG_TME_RES_COM(), deptRecord != null ? deptRecord.getR22_AVG_TME_RES_COM() : null, createHelper);
-					writeTotalCellIfAllocated(row, 23, record.getR22_NO_COM_STF_MIS(), deptRecord != null ? deptRecord.getR22_NO_COM_STF_MIS() : null, createHelper);
-					writeTotalCellIfAllocated(row, 24, record.getR22_NO_COM_ATM_WEB(), deptRecord != null ? deptRecord.getR22_NO_COM_ATM_WEB() : null, createHelper);
-					writeTotalCellIfAllocated(row, 25, record.getR22_NO_COM_FIN_LOS(), deptRecord != null ? deptRecord.getR22_NO_COM_FIN_LOS() : null, createHelper);
-					writeTotalCellIfAllocated(row, 26, record.getR22_NO_COM_FAV_LOS(), deptRecord != null ? deptRecord.getR22_NO_COM_FAV_LOS() : null, createHelper);
-					writeTotalCellIfAllocated(row, 27, record.getR22_NO_COM_PRV_PER(), deptRecord != null ? deptRecord.getR22_NO_COM_PRV_PER() : null, createHelper);
-					writeTotalCellIfAllocated(row, 28, record.getR22_NO_RES_COM(), deptRecord != null ? deptRecord.getR22_NO_RES_COM() : null, createHelper);
-					writeTotalCellIfAllocated(row, 29, record.getR22_NO_STEP_LOS(), deptRecord != null ? deptRecord.getR22_NO_STEP_LOS() : null, createHelper);
-					writeTotalCellIfAllocated(row, 30, record.getR22_NO_CUST_LEGAL(), deptRecord != null ? deptRecord.getR22_NO_CUST_LEGAL() : null, createHelper);
-					writeTotalCellIfAllocated(row, 31, record.getR22_NO_COM_FAIL(), deptRecord != null ? deptRecord.getR22_NO_COM_FAIL() : null, createHelper);
-					writeTotalCellIfAllocated(row, 32, record.getR22_NO_COM_EXP_CON(), deptRecord != null ? deptRecord.getR22_NO_COM_EXP_CON() : null, createHelper);
-					writeTotalCellIfAllocated(row, 33, record.getR22_NO_COM_SANA(), deptRecord != null ? deptRecord.getR22_NO_COM_SANA() : null, createHelper);
-					writeTotalCellIfAllocated(row, 34, record.getR22_NO_COM_CBUAE_SD(), deptRecord != null ? deptRecord.getR22_NO_COM_CBUAE_SD() : null, createHelper);
-					writeTotalCellIfAllocated(row, 35, record.getR22_NO_RES_COM_7(), deptRecord != null ? deptRecord.getR22_NO_RES_COM_7() : null, createHelper);
-					writeTotalCellIfAllocated(row, 36, record.getR22_NO_RES_COM_15(), deptRecord != null ? deptRecord.getR22_NO_RES_COM_15() : null, createHelper);
-					writeTotalCellIfAllocated(row, 37, record.getR22_NO_COM_UPHEL(), deptRecord != null ? deptRecord.getR22_NO_COM_UPHEL() : null, createHelper);
-					writeTotalCellIfAllocated(row, 38, record.getR22_NO_COM_BNK_STF(), deptRecord != null ? deptRecord.getR22_NO_COM_BNK_STF() : null, createHelper);
-					writeTotalCellIfAllocated(row, 39, record.getR22_NO_COM_INHOU(), deptRecord != null ? deptRecord.getR22_NO_COM_INHOU() : null, createHelper);
-					writeTotalCellIfAllocated(row, 40, record.getR22_NO_COM_ACK_TT(), deptRecord != null ? deptRecord.getR22_NO_COM_ACK_TT() : null, createHelper);
-					writeTotalCellIfAllocated(row, 41, record.getR22_NO_COM_DEBT_COLL(), deptRecord != null ? deptRecord.getR22_NO_COM_DEBT_COLL() : null, createHelper);
-					writeTotalCellIfAllocated(row, 42, record.getR22_NO_INST_CRE_RATE(), deptRecord != null ? deptRecord.getR22_NO_INST_CRE_RATE() : null, createHelper);
-					writeTotalCellIfAllocated(row, 43, record.getR22_NO_CON_DELAY(), deptRecord != null ? deptRecord.getR22_NO_CON_DELAY() : null, createHelper);
-					writeTotalCellIfAllocated(row, 44, record.getR22_NO_COM_REP_DTE(), deptRecord != null ? deptRecord.getR22_NO_COM_REP_DTE() : null, createHelper);
+					writeTotalCellIfAllocated(row, 5, record.getR22_NO_COM_SPC_TP(), deptRecord != null ? deptRecord.getR22_NO_COM_SPC_TP() : null, createHelper, "R22_NO_COM_SPC_TP");
+					writeTotalCellIfAllocated(row, 6, record.getR22_NO_COM_PEN(), deptRecord != null ? deptRecord.getR22_NO_COM_PEN() : null, createHelper, "R22_NO_COM_PEN");
+					writeTotalCellIfAllocated(row, 7, record.getR22_AMT_FIN_AED(), deptRecord != null ? deptRecord.getR22_AMT_FIN_AED() : null, createHelper, "R22_AMT_FIN_AED");
+					writeTotalCellIfAllocated(row, 8, record.getR22_NO_COM_ADV_FEES(), deptRecord != null ? deptRecord.getR22_NO_COM_ADV_FEES() : null, createHelper, "R22_NO_COM_ADV_FEES");
+					writeTotalCellIfAllocated(row, 9, record.getR22_NO_COM_DET_SPC_PT(), deptRecord != null ? deptRecord.getR22_NO_COM_DET_SPC_PT() : null, createHelper, "R22_NO_COM_DET_SPC_PT");
+					writeTotalCellIfAllocated(row, 10, record.getR22_NO_COM_DEBT(), deptRecord != null ? deptRecord.getR22_NO_COM_DEBT() : null, createHelper, "R22_NO_COM_DEBT");
+					writeTotalCellIfAllocated(row, 11, record.getR22_NO_COM_AGNT(), deptRecord != null ? deptRecord.getR22_NO_COM_AGNT() : null, createHelper, "R22_NO_COM_AGNT");
+					writeTotalCellIfAllocated(row, 12, record.getR22_NO_COM_MISSEL(), deptRecord != null ? deptRecord.getR22_NO_COM_MISSEL() : null, createHelper, "R22_NO_COM_MISSEL");
+					writeTotalCellIfAllocated(row, 13, record.getR22_NO_COM_FILCOM(), deptRecord != null ? deptRecord.getR22_NO_COM_FILCOM() : null, createHelper, "R22_NO_COM_FILCOM");
+					writeTotalCellIfAllocated(row, 14, record.getR22_NO_COM_PRO_SER(), deptRecord != null ? deptRecord.getR22_NO_COM_PRO_SER() : null, createHelper, "R22_NO_COM_PRO_SER");
+					writeTotalCellIfAllocated(row, 15, record.getR22_NO_ASO_PROD(), deptRecord != null ? deptRecord.getR22_NO_ASO_PROD() : null, createHelper, "R22_NO_ASO_PROD");
+					writeTotalCellIfAllocated(row, 16, record.getR22_NO_CON_PHN(), deptRecord != null ? deptRecord.getR22_NO_CON_PHN() : null, createHelper, "R22_NO_CON_PHN");
+					writeTotalCellIfAllocated(row, 17, record.getR22_NO_CON_WEB(), deptRecord != null ? deptRecord.getR22_NO_CON_WEB() : null, createHelper, "R22_NO_CON_WEB");
+					writeTotalCellIfAllocated(row, 18, record.getR22_NO_CON_BNK(), deptRecord != null ? deptRecord.getR22_NO_CON_BNK() : null, createHelper, "R22_NO_CON_BNK");
+					writeTotalCellIfAllocated(row, 19, record.getR22_NO_OUT_UNRES(), deptRecord != null ? deptRecord.getR22_NO_OUT_UNRES() : null, createHelper, "R22_NO_OUT_UNRES");
+					writeTotalCellIfAllocated(row, 20, record.getR22_NO_COM_RES_CON(), deptRecord != null ? deptRecord.getR22_NO_COM_RES_CON() : null, createHelper, "R22_NO_COM_RES_CON");
+					writeTotalCellIfAllocated(row, 21, record.getR22_NO_RES_30_COM(), deptRecord != null ? deptRecord.getR22_NO_RES_30_COM() : null, createHelper, "R22_NO_RES_30_COM");
+					writeTotalCellIfAllocated(row, 22, record.getR22_AVG_TME_RES_COM(), deptRecord != null ? deptRecord.getR22_AVG_TME_RES_COM() : null, createHelper, "R22_AVG_TME_RES_COM");
+					writeTotalCellIfAllocated(row, 23, record.getR22_NO_COM_STF_MIS(), deptRecord != null ? deptRecord.getR22_NO_COM_STF_MIS() : null, createHelper, "R22_NO_COM_STF_MIS");
+					writeTotalCellIfAllocated(row, 24, record.getR22_NO_COM_ATM_WEB(), deptRecord != null ? deptRecord.getR22_NO_COM_ATM_WEB() : null, createHelper, "R22_NO_COM_ATM_WEB");
+					writeTotalCellIfAllocated(row, 25, record.getR22_NO_COM_FIN_LOS(), deptRecord != null ? deptRecord.getR22_NO_COM_FIN_LOS() : null, createHelper, "R22_NO_COM_FIN_LOS");
+					writeTotalCellIfAllocated(row, 26, record.getR22_NO_COM_FAV_LOS(), deptRecord != null ? deptRecord.getR22_NO_COM_FAV_LOS() : null, createHelper, "R22_NO_COM_FAV_LOS");
+					writeTotalCellIfAllocated(row, 27, record.getR22_NO_COM_PRV_PER(), deptRecord != null ? deptRecord.getR22_NO_COM_PRV_PER() : null, createHelper, "R22_NO_COM_PRV_PER");
+					writeTotalCellIfAllocated(row, 28, record.getR22_NO_RES_COM(), deptRecord != null ? deptRecord.getR22_NO_RES_COM() : null, createHelper, "R22_NO_RES_COM");
+					writeTotalCellIfAllocated(row, 29, record.getR22_NO_STEP_LOS(), deptRecord != null ? deptRecord.getR22_NO_STEP_LOS() : null, createHelper, "R22_NO_STEP_LOS");
+					writeTotalCellIfAllocated(row, 30, record.getR22_NO_CUST_LEGAL(), deptRecord != null ? deptRecord.getR22_NO_CUST_LEGAL() : null, createHelper, "R22_NO_CUST_LEGAL");
+					writeTotalCellIfAllocated(row, 31, record.getR22_NO_COM_FAIL(), deptRecord != null ? deptRecord.getR22_NO_COM_FAIL() : null, createHelper, "R22_NO_COM_FAIL");
+					writeTotalCellIfAllocated(row, 32, record.getR22_NO_COM_EXP_CON(), deptRecord != null ? deptRecord.getR22_NO_COM_EXP_CON() : null, createHelper, "R22_NO_COM_EXP_CON");
+					writeTotalCellIfAllocated(row, 33, record.getR22_NO_COM_SANA(), deptRecord != null ? deptRecord.getR22_NO_COM_SANA() : null, createHelper, "R22_NO_COM_SANA");
+					writeTotalCellIfAllocated(row, 34, record.getR22_NO_COM_CBUAE_SD(), deptRecord != null ? deptRecord.getR22_NO_COM_CBUAE_SD() : null, createHelper, "R22_NO_COM_CBUAE_SD");
+					writeTotalCellIfAllocated(row, 35, record.getR22_NO_RES_COM_7(), deptRecord != null ? deptRecord.getR22_NO_RES_COM_7() : null, createHelper, "R22_NO_RES_COM_7");
+					writeTotalCellIfAllocated(row, 36, record.getR22_NO_RES_COM_15(), deptRecord != null ? deptRecord.getR22_NO_RES_COM_15() : null, createHelper, "R22_NO_RES_COM_15");
+					writeTotalCellIfAllocated(row, 37, record.getR22_NO_COM_UPHEL(), deptRecord != null ? deptRecord.getR22_NO_COM_UPHEL() : null, createHelper, "R22_NO_COM_UPHEL");
+					writeTotalCellIfAllocated(row, 38, record.getR22_NO_COM_BNK_STF(), deptRecord != null ? deptRecord.getR22_NO_COM_BNK_STF() : null, createHelper, "R22_NO_COM_BNK_STF");
+					writeTotalCellIfAllocated(row, 39, record.getR22_NO_COM_INHOU(), deptRecord != null ? deptRecord.getR22_NO_COM_INHOU() : null, createHelper, "R22_NO_COM_INHOU");
+					writeTotalCellIfAllocated(row, 40, record.getR22_NO_COM_ACK_TT(), deptRecord != null ? deptRecord.getR22_NO_COM_ACK_TT() : null, createHelper, "R22_NO_COM_ACK_TT");
+					writeTotalCellIfAllocated(row, 41, record.getR22_NO_COM_DEBT_COLL(), deptRecord != null ? deptRecord.getR22_NO_COM_DEBT_COLL() : null, createHelper, "R22_NO_COM_DEBT_COLL");
+					writeTotalCellIfAllocated(row, 42, record.getR22_NO_INST_CRE_RATE(), deptRecord != null ? deptRecord.getR22_NO_INST_CRE_RATE() : null, createHelper, "R22_NO_INST_CRE_RATE");
+					writeTotalCellIfAllocated(row, 43, record.getR22_NO_CON_DELAY(), deptRecord != null ? deptRecord.getR22_NO_CON_DELAY() : null, createHelper, "R22_NO_CON_DELAY");
+					writeTotalCellIfAllocated(row, 44, record.getR22_NO_COM_REP_DTE(), deptRecord != null ? deptRecord.getR22_NO_COM_REP_DTE() : null, createHelper, "R22_NO_COM_REP_DTE");
 
 				}
 				evaluateMcFormulas(workbook, jobId);
@@ -3527,31 +3537,31 @@ public class RT_MC_TABLE_ALL_Service {
 					if (row == null) {
 						row = sheet.createRow(21);
 					}
-					writeTotalCellIfAllocated(row, 5, record2.getR22_AVG_TME_LWRSK(), deptRecord2 != null ? deptRecord2.getR22_AVG_TME_LWRSK() : null, createHelper);
-					writeTotalCellIfAllocated(row, 6, record2.getR22_AVG_NO_LOAN(), deptRecord2 != null ? deptRecord2.getR22_AVG_NO_LOAN() : null, createHelper);
-					writeTotalCellIfAllocated(row, 7, record2.getR22_AVG_NO_LWRSK_SME(), deptRecord2 != null ? deptRecord2.getR22_AVG_NO_LWRSK_SME() : null, createHelper);
-					writeTotalCellIfAllocated(row, 8, record2.getR22_AVG_NO_DYS_SME(), deptRecord2 != null ? deptRecord2.getR22_AVG_NO_DYS_SME() : null, createHelper);
-					writeTotalCellIfAllocated(row, 9, record2.getR22_NO_REQ_CLO(), deptRecord2 != null ? deptRecord2.getR22_NO_REQ_CLO() : null, createHelper);
-					writeTotalCellIfAllocated(row, 10, record2.getR22_NO_PRD_VAR_SPC_TP(), deptRecord2 != null ? deptRecord2.getR22_NO_PRD_VAR_SPC_TP() : null, createHelper);
-					writeTotalCellIfAllocated(row, 11, record2.getR22_NO_REQ_RES_SPT(), deptRecord2 != null ? deptRecord2.getR22_NO_REQ_RES_SPT() : null, createHelper);
-					writeTotalCellIfAllocated(row, 12, record2.getR22_NO_REQ_PAYDEF(), deptRecord2 != null ? deptRecord2.getR22_NO_REQ_PAYDEF() : null, createHelper);
-					writeTotalCellIfAllocated(row, 13, record2.getR22_AVG_TME_REPAY(), deptRecord2 != null ? deptRecord2.getR22_AVG_TME_REPAY() : null, createHelper);
-					writeTotalCellIfAllocated(row, 14, record2.getR22_NO_INST_BAL(), deptRecord2 != null ? deptRecord2.getR22_NO_INST_BAL() : null, createHelper);
-					writeTotalCellIfAllocated(row, 15, record2.getR22_NET_FEE_AED(), deptRecord2 != null ? deptRecord2.getR22_NET_FEE_AED() : null, createHelper);
-					writeTotalCellIfAllocated(row, 16, record2.getR22_NET_PROF_AED(), deptRecord2 != null ? deptRecord2.getR22_NET_PROF_AED() : null, createHelper);
-					writeTotalCellIfAllocated(row, 17, record2.getR22_TOT_NO_ACC_SPD(), deptRecord2 != null ? deptRecord2.getR22_TOT_NO_ACC_SPD() : null, createHelper);
-					writeTotalCellIfAllocated(row, 18, record2.getR22_TOT_ACCS_DOR(), deptRecord2 != null ? deptRecord2.getR22_TOT_ACCS_DOR() : null, createHelper);
-					writeTotalCellIfAllocated(row, 19, record2.getR22_TOT_NEW_LOAN(), deptRecord2 != null ? deptRecord2.getR22_TOT_NEW_LOAN() : null, createHelper);
-					writeTotalCellIfAllocated(row, 20, record2.getR22_TOT_VAL_NEWACCS_AED(), deptRecord2 != null ? deptRecord2.getR22_TOT_VAL_NEWACCS_AED() : null, createHelper);
-					writeTotalCellIfAllocated(row, 21, record2.getR22_TOT_NO_LOAN_SPD(), deptRecord2 != null ? deptRecord2.getR22_TOT_NO_LOAN_SPD() : null, createHelper);
-					writeTotalCellIfAllocated(row, 22, record2.getR22_TOT_REQ_OTBNK(), deptRecord2 != null ? deptRecord2.getR22_TOT_REQ_OTBNK() : null, createHelper);
-					writeTotalCellIfAllocated(row, 23, record2.getR22_TOT_LOAN_OTBNK(), deptRecord2 != null ? deptRecord2.getR22_TOT_LOAN_OTBNK() : null, createHelper);
-					writeTotalCellIfAllocated(row, 24, record2.getR22_NO_CRACC_MIN(), deptRecord2 != null ? deptRecord2.getR22_NO_CRACC_MIN() : null, createHelper);
-					writeTotalCellIfAllocated(row, 25, record2.getR22_AVG_TME_CLSACC(), deptRecord2 != null ? deptRecord2.getR22_AVG_TME_CLSACC() : null, createHelper);
-					writeTotalCellIfAllocated(row, 26, record2.getR22_N0_CON_MORE1_LOAN(), deptRecord2 != null ? deptRecord2.getR22_N0_CON_MORE1_LOAN() : null, createHelper);
-					writeTotalCellIfAllocated(row, 27, record2.getR22_NO_INST_WITH90(), deptRecord2 != null ? deptRecord2.getR22_NO_INST_WITH90() : null, createHelper);
-					writeTotalCellIfAllocated(row, 28, record2.getR22_TOT_GROSS_ASET(), deptRecord2 != null ? deptRecord2.getR22_TOT_GROSS_ASET() : null, createHelper);
-					writeTotalCellIfAllocated(row, 29, record2.getR22_RET_LIAB_AED(), deptRecord2 != null ? deptRecord2.getR22_RET_LIAB_AED() : null, createHelper);
+					writeTotalCellIfAllocated(row, 5, record2.getR22_AVG_TME_LWRSK(), deptRecord2 != null ? deptRecord2.getR22_AVG_TME_LWRSK() : null, createHelper, "R22_AVG_TME_LWRSK");
+					writeTotalCellIfAllocated(row, 6, record2.getR22_AVG_NO_LOAN(), deptRecord2 != null ? deptRecord2.getR22_AVG_NO_LOAN() : null, createHelper, "R22_AVG_NO_LOAN");
+					writeTotalCellIfAllocated(row, 7, record2.getR22_AVG_NO_LWRSK_SME(), deptRecord2 != null ? deptRecord2.getR22_AVG_NO_LWRSK_SME() : null, createHelper, "R22_AVG_NO_LWRSK_SME");
+					writeTotalCellIfAllocated(row, 8, record2.getR22_AVG_NO_DYS_SME(), deptRecord2 != null ? deptRecord2.getR22_AVG_NO_DYS_SME() : null, createHelper, "R22_AVG_NO_DYS_SME");
+					writeTotalCellIfAllocated(row, 9, record2.getR22_NO_REQ_CLO(), deptRecord2 != null ? deptRecord2.getR22_NO_REQ_CLO() : null, createHelper, "R22_NO_REQ_CLO");
+					writeTotalCellIfAllocated(row, 10, record2.getR22_NO_PRD_VAR_SPC_TP(), deptRecord2 != null ? deptRecord2.getR22_NO_PRD_VAR_SPC_TP() : null, createHelper, "R22_NO_PRD_VAR_SPC_TP");
+					writeTotalCellIfAllocated(row, 11, record2.getR22_NO_REQ_RES_SPT(), deptRecord2 != null ? deptRecord2.getR22_NO_REQ_RES_SPT() : null, createHelper, "R22_NO_REQ_RES_SPT");
+					writeTotalCellIfAllocated(row, 12, record2.getR22_NO_REQ_PAYDEF(), deptRecord2 != null ? deptRecord2.getR22_NO_REQ_PAYDEF() : null, createHelper, "R22_NO_REQ_PAYDEF");
+					writeTotalCellIfAllocated(row, 13, record2.getR22_AVG_TME_REPAY(), deptRecord2 != null ? deptRecord2.getR22_AVG_TME_REPAY() : null, createHelper, "R22_AVG_TME_REPAY");
+					writeTotalCellIfAllocated(row, 14, record2.getR22_NO_INST_BAL(), deptRecord2 != null ? deptRecord2.getR22_NO_INST_BAL() : null, createHelper, "R22_NO_INST_BAL");
+					writeTotalCellIfAllocated(row, 15, record2.getR22_NET_FEE_AED(), deptRecord2 != null ? deptRecord2.getR22_NET_FEE_AED() : null, createHelper, "R22_NET_FEE_AED");
+					writeTotalCellIfAllocated(row, 16, record2.getR22_NET_PROF_AED(), deptRecord2 != null ? deptRecord2.getR22_NET_PROF_AED() : null, createHelper, "R22_NET_PROF_AED");
+					writeTotalCellIfAllocated(row, 17, record2.getR22_TOT_NO_ACC_SPD(), deptRecord2 != null ? deptRecord2.getR22_TOT_NO_ACC_SPD() : null, createHelper, "R22_TOT_NO_ACC_SPD");
+					writeTotalCellIfAllocated(row, 18, record2.getR22_TOT_ACCS_DOR(), deptRecord2 != null ? deptRecord2.getR22_TOT_ACCS_DOR() : null, createHelper, "R22_TOT_ACCS_DOR");
+					writeTotalCellIfAllocated(row, 19, record2.getR22_TOT_NEW_LOAN(), deptRecord2 != null ? deptRecord2.getR22_TOT_NEW_LOAN() : null, createHelper, "R22_TOT_NEW_LOAN");
+					writeTotalCellIfAllocated(row, 20, record2.getR22_TOT_VAL_NEWACCS_AED(), deptRecord2 != null ? deptRecord2.getR22_TOT_VAL_NEWACCS_AED() : null, createHelper, "R22_TOT_VAL_NEWACCS_AED");
+					writeTotalCellIfAllocated(row, 21, record2.getR22_TOT_NO_LOAN_SPD(), deptRecord2 != null ? deptRecord2.getR22_TOT_NO_LOAN_SPD() : null, createHelper, "R22_TOT_NO_LOAN_SPD");
+					writeTotalCellIfAllocated(row, 22, record2.getR22_TOT_REQ_OTBNK(), deptRecord2 != null ? deptRecord2.getR22_TOT_REQ_OTBNK() : null, createHelper, "R22_TOT_REQ_OTBNK");
+					writeTotalCellIfAllocated(row, 23, record2.getR22_TOT_LOAN_OTBNK(), deptRecord2 != null ? deptRecord2.getR22_TOT_LOAN_OTBNK() : null, createHelper, "R22_TOT_LOAN_OTBNK");
+					writeTotalCellIfAllocated(row, 24, record2.getR22_NO_CRACC_MIN(), deptRecord2 != null ? deptRecord2.getR22_NO_CRACC_MIN() : null, createHelper, "R22_NO_CRACC_MIN");
+					writeTotalCellIfAllocated(row, 25, record2.getR22_AVG_TME_CLSACC(), deptRecord2 != null ? deptRecord2.getR22_AVG_TME_CLSACC() : null, createHelper, "R22_AVG_TME_CLSACC");
+					writeTotalCellIfAllocated(row, 26, record2.getR22_N0_CON_MORE1_LOAN(), deptRecord2 != null ? deptRecord2.getR22_N0_CON_MORE1_LOAN() : null, createHelper, "R22_N0_CON_MORE1_LOAN");
+					writeTotalCellIfAllocated(row, 27, record2.getR22_NO_INST_WITH90(), deptRecord2 != null ? deptRecord2.getR22_NO_INST_WITH90() : null, createHelper, "R22_NO_INST_WITH90");
+					writeTotalCellIfAllocated(row, 28, record2.getR22_TOT_GROSS_ASET(), deptRecord2 != null ? deptRecord2.getR22_TOT_GROSS_ASET() : null, createHelper, "R22_TOT_GROSS_ASET");
+					writeTotalCellIfAllocated(row, 29, record2.getR22_RET_LIAB_AED(), deptRecord2 != null ? deptRecord2.getR22_RET_LIAB_AED() : null, createHelper, "R22_RET_LIAB_AED");
 					String maxRate = record2.getR22_HIG_PER_PROD_CAT();
 					if (maxRate == null || maxRate.trim().isEmpty() || "0".equals(maxRate.trim())) {
 						String[] childRates = {
@@ -3580,42 +3590,46 @@ public class RT_MC_TABLE_ALL_Service {
 							maxRate = "0";
 						}
 					}
-					updateCellPreserveStyle(row, 30, maxRate, null, createHelper);
-					writeTotalCellIfAllocated(row, 31, record2.getR22_NO_ACCS_TAG_NPA(), deptRecord2 != null ? deptRecord2.getR22_NO_ACCS_TAG_NPA() : null, createHelper);
-					writeTotalCellIfAllocated(row, 32, record2.getR22_NO_CHG_FEE_GRT5(), deptRecord2 != null ? deptRecord2.getR22_NO_CHG_FEE_GRT5() : null, createHelper);
-					writeTotalCellIfAllocated(row, 33, record2.getR22_NO_CON_FLEX_INT(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_FLEX_INT() : null, createHelper);
-					writeTotalCellIfAllocated(row, 34, record2.getR22_NO_CON_FIXED_INT(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_FIXED_INT() : null, createHelper);
-					writeTotalCellIfAllocated(row, 35, record2.getR22_NO_LOAN_MAY_2011(), deptRecord2 != null ? deptRecord2.getR22_NO_LOAN_MAY_2011() : null, createHelper);
-					writeTotalCellIfAllocated(row, 36, record2.getR22_VAL_LEGA_MAY_AED(), deptRecord2 != null ? deptRecord2.getR22_VAL_LEGA_MAY_AED() : null, createHelper);
-					writeTotalCellIfAllocated(row, 37, record2.getR22_AVG_DAY_NLL(), deptRecord2 != null ? deptRecord2.getR22_AVG_DAY_NLL() : null, createHelper);
-					writeTotalCellIfAllocated(row, 38, record2.getR22_PER_DOR_ACCS(), deptRecord2 != null ? deptRecord2.getR22_PER_DOR_ACCS() : null, createHelper);
-					writeTotalCellIfAllocated(row, 39, record2.getR22_INT_RET_PROF(), deptRecord2 != null ? deptRecord2.getR22_INT_RET_PROF() : null, createHelper);
-					writeTotalCellIfAllocated(row, 40, record2.getR22_FEE_COMM_PROF(), deptRecord2 != null ? deptRecord2.getR22_FEE_COMM_PROF() : null, createHelper);
-					writeTotalCellIfAllocated(row, 41, record2.getR22_TOT_UNCLM_90(), deptRecord2 != null ? deptRecord2.getR22_TOT_UNCLM_90() : null, createHelper);
-					writeTotalCellIfAllocated(row, 42, record2.getR22_TOT_VAL_UNBAL(), deptRecord2 != null ? deptRecord2.getR22_TOT_VAL_UNBAL() : null, createHelper);
-					writeTotalCellIfAllocated(row, 43, record2.getR22_NO_INST_CONTRACT(), deptRecord2 != null ? deptRecord2.getR22_NO_INST_CONTRACT() : null, createHelper);
-					writeTotalCellIfAllocated(row, 44, record2.getR22_TOT_DORACC_NOTICE(), deptRecord2 != null ? deptRecord2.getR22_TOT_DORACC_NOTICE() : null, createHelper);
-					writeTotalCellIfAllocated(row, 45, record2.getR22_NO_CONS_LIAB_7DAY(), deptRecord2 != null ? deptRecord2.getR22_NO_CONS_LIAB_7DAY() : null, createHelper);
-					writeTotalCellIfAllocated(row, 46, record2.getR22_TOT_REQ_LIAB_NONLIA(), deptRecord2 != null ? deptRecord2.getR22_TOT_REQ_LIAB_NONLIA() : null, createHelper);
-					writeTotalCellIfAllocated(row, 47, record2.getR22_NO_RESTU_ONBO(), deptRecord2 != null ? deptRecord2.getR22_NO_RESTU_ONBO() : null, createHelper);
-					writeTotalCellIfAllocated(row, 48, record2.getR22_TOT_DELAY_TAT(), deptRecord2 != null ? deptRecord2.getR22_TOT_DELAY_TAT() : null, createHelper);
-					writeTotalCellIfAllocated(row, 49, record2.getR22_TOT_FND_TRAN(), deptRecord2 != null ? deptRecord2.getR22_TOT_FND_TRAN() : null, createHelper);
-					writeTotalCellIfAllocated(row, 50, record2.getR22_NO_FUND_RET24(), deptRecord2 != null ? deptRecord2.getR22_NO_FUND_RET24() : null, createHelper);
-					writeTotalCellIfAllocated(row, 51, record2.getR22_NO_FAIL_TRAN(), deptRecord2 != null ? deptRecord2.getR22_NO_FAIL_TRAN() : null, createHelper);
-					writeTotalCellIfAllocated(row, 52, record2.getR22_CUS_FND_SVF_SPT(), deptRecord2 != null ? deptRecord2.getR22_CUS_FND_SVF_SPT() : null, createHelper);
-					writeTotalCellIfAllocated(row, 53, record2.getR22_CUS_FND_SVF_PRE(), deptRecord2 != null ? deptRecord2.getR22_CUS_FND_SVF_PRE() : null, createHelper);
-					writeTotalCellIfAllocated(row, 54, record2.getR22_TOT_CRDR_UND_SPT(), deptRecord2 != null ? deptRecord2.getR22_TOT_CRDR_UND_SPT() : null, createHelper);
-					writeTotalCellIfAllocated(row, 55, record2.getR22_TOT_CRD_ISU_SPT(), deptRecord2 != null ? deptRecord2.getR22_TOT_CRD_ISU_SPT() : null, createHelper);
-					writeTotalCellIfAllocated(row, 56, record2.getR22_NO_ACC_BLK_FIN(), deptRecord2 != null ? deptRecord2.getR22_NO_ACC_BLK_FIN() : null, createHelper);
-					writeTotalCellIfAllocated(row, 57, record2.getR22_NO_INQ_AVL_BAL(), deptRecord2 != null ? deptRecord2.getR22_NO_INQ_AVL_BAL() : null, createHelper);
-					writeTotalCellIfAllocated(row, 58, record2.getR22_TOT_PRE_EXP_SPT(), deptRecord2 != null ? deptRecord2.getR22_TOT_PRE_EXP_SPT() : null, createHelper);
-					writeTotalCellIfAllocated(row, 59, record2.getR22_TOT_PRE_POS_EXP(), deptRecord2 != null ? deptRecord2.getR22_TOT_PRE_POS_EXP() : null, createHelper);
-					writeTotalCellIfAllocated(row, 60, record2.getR22_TOT_PRE_CARD_SPD(), deptRecord2 != null ? deptRecord2.getR22_TOT_PRE_CARD_SPD() : null, createHelper);
-					writeTotalCellIfAllocated(row, 61, record2.getR22_TOT_ACCS_SPD(), deptRecord2 != null ? deptRecord2.getR22_TOT_ACCS_SPD() : null, createHelper);
-					writeTotalCellIfAllocated(row, 62, record2.getR22_NO_LANG_VOICE(), deptRecord2 != null ? deptRecord2.getR22_NO_LANG_VOICE() : null, createHelper);
-					writeTotalCellIfAllocated(row, 63, record2.getR22_AVG_NOD_LOWRSK(), deptRecord2 != null ? deptRecord2.getR22_AVG_NOD_LOWRSK() : null, createHelper);
-					writeTotalCellIfAllocated(row, 64, record2.getR22_NO_CUST_REISS_LIA(), deptRecord2 != null ? deptRecord2.getR22_NO_CUST_REISS_LIA() : null, createHelper);
-					writeTotalCellIfAllocated(row, 65, record2.getR22_NO_INS_CRRATE_CON(), deptRecord2 != null ? deptRecord2.getR22_NO_INS_CRRATE_CON() : null, createHelper);
+					if (deptRecord2 != null && isNotApplicableLabel(deptRecord2.getR22_HIG_PER_PROD_CAT())) {
+						clearTotalCell(row, 30);
+					} else {
+						updateCellPreserveStyle(row, 30, maxRate, null, createHelper);
+					}
+					writeTotalCellIfAllocated(row, 31, record2.getR22_NO_ACCS_TAG_NPA(), deptRecord2 != null ? deptRecord2.getR22_NO_ACCS_TAG_NPA() : null, createHelper, "R22_NO_ACCS_TAG_NPA");
+					writeTotalCellIfAllocated(row, 32, record2.getR22_NO_CHG_FEE_GRT5(), deptRecord2 != null ? deptRecord2.getR22_NO_CHG_FEE_GRT5() : null, createHelper, "R22_NO_CHG_FEE_GRT5");
+					writeTotalCellIfAllocated(row, 33, record2.getR22_NO_CON_FLEX_INT(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_FLEX_INT() : null, createHelper, "R22_NO_CON_FLEX_INT");
+					writeTotalCellIfAllocated(row, 34, record2.getR22_NO_CON_FIXED_INT(), deptRecord2 != null ? deptRecord2.getR22_NO_CON_FIXED_INT() : null, createHelper, "R22_NO_CON_FIXED_INT");
+					writeTotalCellIfAllocated(row, 35, record2.getR22_NO_LOAN_MAY_2011(), deptRecord2 != null ? deptRecord2.getR22_NO_LOAN_MAY_2011() : null, createHelper, "R22_NO_LOAN_MAY_2011");
+					writeTotalCellIfAllocated(row, 36, record2.getR22_VAL_LEGA_MAY_AED(), deptRecord2 != null ? deptRecord2.getR22_VAL_LEGA_MAY_AED() : null, createHelper, "R22_VAL_LEGA_MAY_AED");
+					writeTotalCellIfAllocated(row, 37, record2.getR22_AVG_DAY_NLL(), deptRecord2 != null ? deptRecord2.getR22_AVG_DAY_NLL() : null, createHelper, "R22_AVG_DAY_NLL");
+					writeTotalCellIfAllocated(row, 38, record2.getR22_PER_DOR_ACCS(), deptRecord2 != null ? deptRecord2.getR22_PER_DOR_ACCS() : null, createHelper, "R22_PER_DOR_ACCS");
+					writeTotalCellIfAllocated(row, 39, record2.getR22_INT_RET_PROF(), deptRecord2 != null ? deptRecord2.getR22_INT_RET_PROF() : null, createHelper, "R22_INT_RET_PROF");
+					writeTotalCellIfAllocated(row, 40, record2.getR22_FEE_COMM_PROF(), deptRecord2 != null ? deptRecord2.getR22_FEE_COMM_PROF() : null, createHelper, "R22_FEE_COMM_PROF");
+					writeTotalCellIfAllocated(row, 41, record2.getR22_TOT_UNCLM_90(), deptRecord2 != null ? deptRecord2.getR22_TOT_UNCLM_90() : null, createHelper, "R22_TOT_UNCLM_90");
+					writeTotalCellIfAllocated(row, 42, record2.getR22_TOT_VAL_UNBAL(), deptRecord2 != null ? deptRecord2.getR22_TOT_VAL_UNBAL() : null, createHelper, "R22_TOT_VAL_UNBAL");
+					writeTotalCellIfAllocated(row, 43, record2.getR22_NO_INST_CONTRACT(), deptRecord2 != null ? deptRecord2.getR22_NO_INST_CONTRACT() : null, createHelper, "R22_NO_INST_CONTRACT");
+					writeTotalCellIfAllocated(row, 44, record2.getR22_TOT_DORACC_NOTICE(), deptRecord2 != null ? deptRecord2.getR22_TOT_DORACC_NOTICE() : null, createHelper, "R22_TOT_DORACC_NOTICE");
+					writeTotalCellIfAllocated(row, 45, record2.getR22_NO_CONS_LIAB_7DAY(), deptRecord2 != null ? deptRecord2.getR22_NO_CONS_LIAB_7DAY() : null, createHelper, "R22_NO_CONS_LIAB_7DAY");
+					writeTotalCellIfAllocated(row, 46, record2.getR22_TOT_REQ_LIAB_NONLIA(), deptRecord2 != null ? deptRecord2.getR22_TOT_REQ_LIAB_NONLIA() : null, createHelper, "R22_TOT_REQ_LIAB_NONLIA");
+					writeTotalCellIfAllocated(row, 47, record2.getR22_NO_RESTU_ONBO(), deptRecord2 != null ? deptRecord2.getR22_NO_RESTU_ONBO() : null, createHelper, "R22_NO_RESTU_ONBO");
+					writeTotalCellIfAllocated(row, 48, record2.getR22_TOT_DELAY_TAT(), deptRecord2 != null ? deptRecord2.getR22_TOT_DELAY_TAT() : null, createHelper, "R22_TOT_DELAY_TAT");
+					writeTotalCellIfAllocated(row, 49, record2.getR22_TOT_FND_TRAN(), deptRecord2 != null ? deptRecord2.getR22_TOT_FND_TRAN() : null, createHelper, "R22_TOT_FND_TRAN");
+					writeTotalCellIfAllocated(row, 50, record2.getR22_NO_FUND_RET24(), deptRecord2 != null ? deptRecord2.getR22_NO_FUND_RET24() : null, createHelper, "R22_NO_FUND_RET24");
+					writeTotalCellIfAllocated(row, 51, record2.getR22_NO_FAIL_TRAN(), deptRecord2 != null ? deptRecord2.getR22_NO_FAIL_TRAN() : null, createHelper, "R22_NO_FAIL_TRAN");
+					writeTotalCellIfAllocated(row, 52, record2.getR22_CUS_FND_SVF_SPT(), deptRecord2 != null ? deptRecord2.getR22_CUS_FND_SVF_SPT() : null, createHelper, "R22_CUS_FND_SVF_SPT");
+					writeTotalCellIfAllocated(row, 53, record2.getR22_CUS_FND_SVF_PRE(), deptRecord2 != null ? deptRecord2.getR22_CUS_FND_SVF_PRE() : null, createHelper, "R22_CUS_FND_SVF_PRE");
+					writeTotalCellIfAllocated(row, 54, record2.getR22_TOT_CRDR_UND_SPT(), deptRecord2 != null ? deptRecord2.getR22_TOT_CRDR_UND_SPT() : null, createHelper, "R22_TOT_CRDR_UND_SPT");
+					writeTotalCellIfAllocated(row, 55, record2.getR22_TOT_CRD_ISU_SPT(), deptRecord2 != null ? deptRecord2.getR22_TOT_CRD_ISU_SPT() : null, createHelper, "R22_TOT_CRD_ISU_SPT");
+					writeTotalCellIfAllocated(row, 56, record2.getR22_NO_ACC_BLK_FIN(), deptRecord2 != null ? deptRecord2.getR22_NO_ACC_BLK_FIN() : null, createHelper, "R22_NO_ACC_BLK_FIN");
+					writeTotalCellIfAllocated(row, 57, record2.getR22_NO_INQ_AVL_BAL(), deptRecord2 != null ? deptRecord2.getR22_NO_INQ_AVL_BAL() : null, createHelper, "R22_NO_INQ_AVL_BAL");
+					writeTotalCellIfAllocated(row, 58, record2.getR22_TOT_PRE_EXP_SPT(), deptRecord2 != null ? deptRecord2.getR22_TOT_PRE_EXP_SPT() : null, createHelper, "R22_TOT_PRE_EXP_SPT");
+					writeTotalCellIfAllocated(row, 59, record2.getR22_TOT_PRE_POS_EXP(), deptRecord2 != null ? deptRecord2.getR22_TOT_PRE_POS_EXP() : null, createHelper, "R22_TOT_PRE_POS_EXP");
+					writeTotalCellIfAllocated(row, 60, record2.getR22_TOT_PRE_CARD_SPD(), deptRecord2 != null ? deptRecord2.getR22_TOT_PRE_CARD_SPD() : null, createHelper, "R22_TOT_PRE_CARD_SPD");
+					writeTotalCellIfAllocated(row, 61, record2.getR22_TOT_ACCS_SPD(), deptRecord2 != null ? deptRecord2.getR22_TOT_ACCS_SPD() : null, createHelper, "R22_TOT_ACCS_SPD");
+					writeTotalCellIfAllocated(row, 62, record2.getR22_NO_LANG_VOICE(), deptRecord2 != null ? deptRecord2.getR22_NO_LANG_VOICE() : null, createHelper, "R22_NO_LANG_VOICE");
+					writeTotalCellIfAllocated(row, 63, record2.getR22_AVG_NOD_LOWRSK(), deptRecord2 != null ? deptRecord2.getR22_AVG_NOD_LOWRSK() : null, createHelper, "R22_AVG_NOD_LOWRSK");
+					writeTotalCellIfAllocated(row, 64, record2.getR22_NO_CUST_REISS_LIA(), deptRecord2 != null ? deptRecord2.getR22_NO_CUST_REISS_LIA() : null, createHelper, "R22_NO_CUST_REISS_LIA");
+					writeTotalCellIfAllocated(row, 65, record2.getR22_NO_INS_CRRATE_CON(), deptRecord2 != null ? deptRecord2.getR22_NO_INS_CRRATE_CON() : null, createHelper, "R22_NO_INS_CRRATE_CON");
 
 				}
 				evaluateMcFormulas(workbook, jobId);
@@ -3801,18 +3815,18 @@ public class RT_MC_TABLE_ALL_Service {
 					if (row == null) {
 						row = sheet.createRow(11);
 					}
-					writeTotalCellIfAllocated(row, 5, record.getR12_NO_CON_EMP_SPCD(), deptRecord != null ? deptRecord.getR12_NO_CON_EMP_SPCD() : null, createHelper);
-					writeTotalCellIfAllocated(row, 6, record.getR12_NO_EMP_LFI(), deptRecord != null ? deptRecord.getR12_NO_EMP_LFI() : null, createHelper);
-					writeTotalCellIfAllocated(row, 7, record.getR12_NO_DIS_POOR(), deptRecord != null ? deptRecord.getR12_NO_DIS_POOR() : null, createHelper);
-					writeTotalCellIfAllocated(row, 8, record.getR12_NO_CON_AGS(), deptRecord != null ? deptRecord.getR12_NO_CON_AGS() : null, createHelper);
-					writeTotalCellIfAllocated(row, 9, record.getR12_NO_SAL_STF_EMP(), deptRecord != null ? deptRecord.getR12_NO_SAL_STF_EMP() : null, createHelper);
-					writeTotalCellIfAllocated(row, 10, record.getR12_NO_FXD_RENUM(), deptRecord != null ? deptRecord.getR12_NO_FXD_RENUM() : null, createHelper);
-					writeTotalCellIfAllocated(row, 11, record.getR12_NO_SAL_REN_50(), deptRecord != null ? deptRecord.getR12_NO_SAL_REN_50() : null, createHelper);
-					writeTotalCellIfAllocated(row, 12, record.getR12_AVG_BON_CON(), deptRecord != null ? deptRecord.getR12_AVG_BON_CON() : null, createHelper);
-					writeTotalCellIfAllocated(row, 13, record.getR12_NO_EMP_DIS_ACT(), deptRecord != null ? deptRecord.getR12_NO_EMP_DIS_ACT() : null, createHelper);
-					writeTotalCellIfAllocated(row, 14, record.getR12_NO_COM_SPC_PT(), deptRecord != null ? deptRecord.getR12_NO_COM_SPC_PT() : null, createHelper);
-					writeTotalCellIfAllocated(row, 15, record.getR12_NO_INS_COC_PT(), deptRecord != null ? deptRecord.getR12_NO_INS_COC_PT() : null, createHelper);
-					writeTotalCellIfAllocated(row, 16, record.getR12_NO_WSTLE_RSK(), deptRecord != null ? deptRecord.getR12_NO_WSTLE_RSK() : null, createHelper);
+					writeTotalCellIfAllocated(row, 5, record.getR12_NO_CON_EMP_SPCD(), deptRecord != null ? deptRecord.getR12_NO_CON_EMP_SPCD() : null, createHelper, "R12_NO_CON_EMP_SPCD");
+					writeTotalCellIfAllocated(row, 6, record.getR12_NO_EMP_LFI(), deptRecord != null ? deptRecord.getR12_NO_EMP_LFI() : null, createHelper, "R12_NO_EMP_LFI");
+					writeTotalCellIfAllocated(row, 7, record.getR12_NO_DIS_POOR(), deptRecord != null ? deptRecord.getR12_NO_DIS_POOR() : null, createHelper, "R12_NO_DIS_POOR");
+					writeTotalCellIfAllocated(row, 8, record.getR12_NO_CON_AGS(), deptRecord != null ? deptRecord.getR12_NO_CON_AGS() : null, createHelper, "R12_NO_CON_AGS");
+					writeTotalCellIfAllocated(row, 9, record.getR12_NO_SAL_STF_EMP(), deptRecord != null ? deptRecord.getR12_NO_SAL_STF_EMP() : null, createHelper, "R12_NO_SAL_STF_EMP");
+					writeTotalCellIfAllocated(row, 10, record.getR12_NO_FXD_RENUM(), deptRecord != null ? deptRecord.getR12_NO_FXD_RENUM() : null, createHelper, "R12_NO_FXD_RENUM");
+					writeTotalCellIfAllocated(row, 11, record.getR12_NO_SAL_REN_50(), deptRecord != null ? deptRecord.getR12_NO_SAL_REN_50() : null, createHelper, "R12_NO_SAL_REN_50");
+					writeTotalCellIfAllocated(row, 12, record.getR12_AVG_BON_CON(), deptRecord != null ? deptRecord.getR12_AVG_BON_CON() : null, createHelper, "R12_AVG_BON_CON");
+					writeTotalCellIfAllocated(row, 13, record.getR12_NO_EMP_DIS_ACT(), deptRecord != null ? deptRecord.getR12_NO_EMP_DIS_ACT() : null, createHelper, "R12_NO_EMP_DIS_ACT");
+					writeTotalCellIfAllocated(row, 14, record.getR12_NO_COM_SPC_PT(), deptRecord != null ? deptRecord.getR12_NO_COM_SPC_PT() : null, createHelper, "R12_NO_COM_SPC_PT");
+					writeTotalCellIfAllocated(row, 15, record.getR12_NO_INS_COC_PT(), deptRecord != null ? deptRecord.getR12_NO_INS_COC_PT() : null, createHelper, "R12_NO_INS_COC_PT");
+					writeTotalCellIfAllocated(row, 16, record.getR12_NO_WSTLE_RSK(), deptRecord != null ? deptRecord.getR12_NO_WSTLE_RSK() : null, createHelper, "R12_NO_WSTLE_RSK");
 
 				}
 				evaluateMcFormulas(workbook, jobId);
@@ -3993,13 +4007,13 @@ public class RT_MC_TABLE_ALL_Service {
 					if (row == null) {
 						row = sheet.createRow(11);
 					}
-					writeTotalCellIfAllocated(row, 5, record.getR12_NO_PRO_SNR(), deptRecord != null ? deptRecord.getR12_NO_PRO_SNR() : null, createHelper);
-					writeTotalCellIfAllocated(row, 6, record.getR12_NO_TRA_SNR_SPT(), deptRecord != null ? deptRecord.getR12_NO_TRA_SNR_SPT() : null, createHelper);
-					writeTotalCellIfAllocated(row, 7, record.getR12_NO_CONS_VC(), deptRecord != null ? deptRecord.getR12_NO_CONS_VC() : null, createHelper);
-					writeTotalCellIfAllocated(row, 8, record.getR12_NO_CON_FRA(), deptRecord != null ? deptRecord.getR12_NO_CON_FRA() : null, createHelper);
-					writeTotalCellIfAllocated(row, 9, record.getR12_NO_CON_MRK_FRD(), deptRecord != null ? deptRecord.getR12_NO_CON_MRK_FRD() : null, createHelper);
-					writeTotalCellIfAllocated(row, 10, record.getR12_TOT_CON_PRO_CBUAE(), deptRecord != null ? deptRecord.getR12_TOT_CON_PRO_CBUAE() : null, createHelper);
-					writeTotalCellIfAllocated(row, 11, record.getR12_TOT_TRA_CBUAE(), deptRecord != null ? deptRecord.getR12_TOT_TRA_CBUAE() : null, createHelper);
+					writeTotalCellIfAllocated(row, 5, record.getR12_NO_PRO_SNR(), deptRecord != null ? deptRecord.getR12_NO_PRO_SNR() : null, createHelper, "R12_NO_PRO_SNR");
+					writeTotalCellIfAllocated(row, 6, record.getR12_NO_TRA_SNR_SPT(), deptRecord != null ? deptRecord.getR12_NO_TRA_SNR_SPT() : null, createHelper, "R12_NO_TRA_SNR_SPT");
+					writeTotalCellIfAllocated(row, 7, record.getR12_NO_CONS_VC(), deptRecord != null ? deptRecord.getR12_NO_CONS_VC() : null, createHelper, "R12_NO_CONS_VC");
+					writeTotalCellIfAllocated(row, 8, record.getR12_NO_CON_FRA(), deptRecord != null ? deptRecord.getR12_NO_CON_FRA() : null, createHelper, "R12_NO_CON_FRA");
+					writeTotalCellIfAllocated(row, 9, record.getR12_NO_CON_MRK_FRD(), deptRecord != null ? deptRecord.getR12_NO_CON_MRK_FRD() : null, createHelper, "R12_NO_CON_MRK_FRD");
+					writeTotalCellIfAllocated(row, 10, record.getR12_TOT_CON_PRO_CBUAE(), deptRecord != null ? deptRecord.getR12_TOT_CON_PRO_CBUAE() : null, createHelper, "R12_TOT_CON_PRO_CBUAE");
+					writeTotalCellIfAllocated(row, 11, record.getR12_TOT_TRA_CBUAE(), deptRecord != null ? deptRecord.getR12_TOT_TRA_CBUAE() : null, createHelper, "R12_TOT_TRA_CBUAE");
 
 				}
 				evaluateMcFormulas(workbook, jobId);
@@ -4728,69 +4742,69 @@ public class RT_MC_TABLE_ALL_Service {
 						row = sheet.createRow(22);
 					}
 
-					writeTotalCellIfAllocated(row, 5, record2.getR23_RET_ASET_LTS(), deptRecord2 != null ? deptRecord2.getR23_RET_ASET_LTS() : null, createHelper);
-					writeTotalCellIfAllocated(row, 6, record2.getR23_RET_ASET_LTSME(), deptRecord2 != null ? deptRecord2.getR23_RET_ASET_LTSME() : null, createHelper);
-					writeTotalCellIfAllocated(row, 7, record2.getR23_RET_ASET_SME_GUR(), deptRecord2 != null ? deptRecord2.getR23_RET_ASET_SME_GUR() : null, createHelper);
-					writeTotalCellIfAllocated(row, 8, record2.getR23_RET_LOAN_DIS(), deptRecord2 != null ? deptRecord2.getR23_RET_LOAN_DIS() : null, createHelper);
-					writeTotalCellIfAllocated(row, 9, record2.getR23_RET_ASET_LOAN_SME(), deptRecord2 != null ? deptRecord2.getR23_RET_ASET_LOAN_SME() : null, createHelper);
-					writeTotalCellIfAllocated(row, 10, record2.getR23_PER_LOAN_WEB(), deptRecord2 != null ? deptRecord2.getR23_PER_LOAN_WEB() : null, createHelper);
-					writeTotalCellIfAllocated(row, 11, record2.getR23_LOAN_SME_WEB_MOB(), deptRecord2 != null ? deptRecord2.getR23_LOAN_SME_WEB_MOB() : null, createHelper);
-					writeTotalCellIfAllocated(row, 12, record2.getR23_NO_COMPDIGI_MOB(), deptRecord2 != null ? deptRecord2.getR23_NO_COMPDIGI_MOB() : null, createHelper);
-					writeTotalCellIfAllocated(row, 13, record2.getR23_NO_COMP_TRADCALL(), deptRecord2 != null ? deptRecord2.getR23_NO_COMP_TRADCALL() : null, createHelper);
-					writeTotalCellIfAllocated(row, 14, record2.getR23_PER_COMPDIGI_WEB(), deptRecord2 != null ? deptRecord2.getR23_PER_COMPDIGI_WEB() : null, createHelper);
-					writeTotalCellIfAllocated(row, 15, record2.getR23_PER_COM_TRADCALL(), deptRecord2 != null ? deptRecord2.getR23_PER_COM_TRADCALL() : null, createHelper);
-					writeTotalCellIfAllocated(row, 16, record2.getR23_TOT_REV_PREV(), deptRecord2 != null ? deptRecord2.getR23_TOT_REV_PREV() : null, createHelper);
-					writeTotalCellIfAllocated(row, 17, record2.getR23_PROF_LOSS_PREV(), deptRecord2 != null ? deptRecord2.getR23_PROF_LOSS_PREV() : null, createHelper);
-					writeTotalCellIfAllocated(row, 18, record2.getR23_PROF_MARG_PORTFOLIO(), deptRecord2 != null ? deptRecord2.getR23_PROF_MARG_PORTFOLIO() : null, createHelper);
-					writeTotalCellIfAllocated(row, 19, record2.getR23_TOT_RET_ASET_PREV(), deptRecord2 != null ? deptRecord2.getR23_TOT_RET_ASET_PREV() : null, createHelper);
-					writeTotalCellIfAllocated(row, 20, record2.getR23_NP_LOAN_PREV(), deptRecord2 != null ? deptRecord2.getR23_NP_LOAN_PREV() : null, createHelper);
-					writeTotalCellIfAllocated(row, 21, record2.getR23_NON_CON_ONLAST_PREV(), deptRecord2 != null ? deptRecord2.getR23_NON_CON_ONLAST_PREV() : null, createHelper);
-					writeTotalCellIfAllocated(row, 22, record2.getR23_TOT_BRAN_PREV(), deptRecord2 != null ? deptRecord2.getR23_TOT_BRAN_PREV() : null, createHelper);
-					writeTotalCellIfAllocated(row, 23, record2.getR23_TOT_REV_RET_CUR(), deptRecord2 != null ? deptRecord2.getR23_TOT_REV_RET_CUR() : null, createHelper);
-					writeTotalCellIfAllocated(row, 24, record2.getR23_PROF_LOS_PORT_CUR(), deptRecord2 != null ? deptRecord2.getR23_PROF_LOS_PORT_CUR() : null, createHelper);
-					writeTotalCellIfAllocated(row, 25, record2.getR23_PROF_MARG_PERC_CUR(), deptRecord2 != null ? deptRecord2.getR23_PROF_MARG_PERC_CUR() : null, createHelper);
-					writeTotalCellIfAllocated(row, 26, record2.getR23_TOT_RET_ASET_CUR(), deptRecord2 != null ? deptRecord2.getR23_TOT_RET_ASET_CUR() : null, createHelper);
-					writeTotalCellIfAllocated(row, 27, record2.getR23_NON_PER_RET_PORT_CUR(), deptRecord2 != null ? deptRecord2.getR23_NON_PER_RET_PORT_CUR() : null, createHelper);
-					writeTotalCellIfAllocated(row, 28, record2.getR23_NO_CON_LAST_CUR(), deptRecord2 != null ? deptRecord2.getR23_NO_CON_LAST_CUR() : null, createHelper);
-					writeTotalCellIfAllocated(row, 29, record2.getR23_TOT_BRANCH_CUR(), deptRecord2 != null ? deptRecord2.getR23_TOT_BRANCH_CUR() : null, createHelper);
-					writeTotalCellIfAllocated(row, 30, record2.getR23_TOT_REV_T1(), deptRecord2 != null ? deptRecord2.getR23_TOT_REV_T1() : null, createHelper);
-					writeTotalCellIfAllocated(row, 31, record2.getR23_PROF_LOS_T1(), deptRecord2 != null ? deptRecord2.getR23_PROF_LOS_T1() : null, createHelper);
-					writeTotalCellIfAllocated(row, 32, record2.getR23_PROF_MARG_T1(), deptRecord2 != null ? deptRecord2.getR23_PROF_MARG_T1() : null, createHelper);
-					writeTotalCellIfAllocated(row, 33, record2.getR23_TOT_RET_ASET_T1(), deptRecord2 != null ? deptRecord2.getR23_TOT_RET_ASET_T1() : null, createHelper);
-					writeTotalCellIfAllocated(row, 34, record2.getR23_NON_PERF_PORT_T1(), deptRecord2 != null ? deptRecord2.getR23_NON_PERF_PORT_T1() : null, createHelper);
-					writeTotalCellIfAllocated(row, 35, record2.getR23_NO_CON_LAST_T1(), deptRecord2 != null ? deptRecord2.getR23_NO_CON_LAST_T1() : null, createHelper);
-					writeTotalCellIfAllocated(row, 36, record2.getR23_TOT_BRANCH_T1(), deptRecord2 != null ? deptRecord2.getR23_TOT_BRANCH_T1() : null, createHelper);
-					writeTotalCellIfAllocated(row, 37, record2.getR23_TOT_REV_T2(), deptRecord2 != null ? deptRecord2.getR23_TOT_REV_T2() : null, createHelper);
-					writeTotalCellIfAllocated(row, 38, record2.getR23_PROF_LOS_T2(), deptRecord2 != null ? deptRecord2.getR23_PROF_LOS_T2() : null, createHelper);
-					writeTotalCellIfAllocated(row, 39, record2.getR23_PROF_MARG_T2(), deptRecord2 != null ? deptRecord2.getR23_PROF_MARG_T2() : null, createHelper);
-					writeTotalCellIfAllocated(row, 40, record2.getR23_TOT_RET_ASET_T2(), deptRecord2 != null ? deptRecord2.getR23_TOT_RET_ASET_T2() : null, createHelper);
-					writeTotalCellIfAllocated(row, 41, record2.getR23_NON_PERF_PORT_T2(), deptRecord2 != null ? deptRecord2.getR23_NON_PERF_PORT_T2() : null, createHelper);
-					writeTotalCellIfAllocated(row, 42, record2.getR23_NO_CON_LAST_T2(), deptRecord2 != null ? deptRecord2.getR23_NO_CON_LAST_T2() : null, createHelper);
-					writeTotalCellIfAllocated(row, 43, record2.getR23_TOT_BRANCH_T2(), deptRecord2 != null ? deptRecord2.getR23_TOT_BRANCH_T2() : null, createHelper);
-					writeTotalCellIfAllocated(row, 44, record2.getR23_TOT_REV_T3(), deptRecord2 != null ? deptRecord2.getR23_TOT_REV_T3() : null, createHelper);
-					writeTotalCellIfAllocated(row, 45, record2.getR23_PROF_LOS_T3(), deptRecord2 != null ? deptRecord2.getR23_PROF_LOS_T3() : null, createHelper);
-					writeTotalCellIfAllocated(row, 46, record2.getR23_PROF_MARG_T3(), deptRecord2 != null ? deptRecord2.getR23_PROF_MARG_T3() : null, createHelper);
-					writeTotalCellIfAllocated(row, 47, record2.getR23_TOT_RET_ASET_T3(), deptRecord2 != null ? deptRecord2.getR23_TOT_RET_ASET_T3() : null, createHelper);
-					writeTotalCellIfAllocated(row, 48, record2.getR23_NON_PERF_PORT_T3(), deptRecord2 != null ? deptRecord2.getR23_NON_PERF_PORT_T3() : null, createHelper);
-					writeTotalCellIfAllocated(row, 49, record2.getR23_NO_CON_LAST_T3(), deptRecord2 != null ? deptRecord2.getR23_NO_CON_LAST_T3() : null, createHelper);
-					writeTotalCellIfAllocated(row, 50, record2.getR23_TOT_BRANCH_T3(), deptRecord2 != null ? deptRecord2.getR23_TOT_BRANCH_T3() : null, createHelper);
-					writeTotalCellIfAllocated(row, 51, record2.getR23_NPL_SPD(), deptRecord2 != null ? deptRecord2.getR23_NPL_SPD() : null, createHelper);
-					writeTotalCellIfAllocated(row, 52, record2.getR23_RECO_NPL_SPD(), deptRecord2 != null ? deptRecord2.getR23_RECO_NPL_SPD() : null, createHelper);
-					writeTotalCellIfAllocated(row, 53, record2.getR23_NO_CON_ONBO_DIGI(), deptRecord2 != null ? deptRecord2.getR23_NO_CON_ONBO_DIGI() : null, createHelper);
-					writeTotalCellIfAllocated(row, 54, record2.getR23_NO_ACCS_AML(), deptRecord2 != null ? deptRecord2.getR23_NO_ACCS_AML() : null, createHelper);
-					writeTotalCellIfAllocated(row, 55, record2.getR23_TOT_ACC_LOAN_AML(), deptRecord2 != null ? deptRecord2.getR23_TOT_ACC_LOAN_AML() : null, createHelper);
-					writeTotalCellIfAllocated(row, 56, record2.getR23_TOT_NEW_ACCS_SPD(), deptRecord2 != null ? deptRecord2.getR23_TOT_NEW_ACCS_SPD() : null, createHelper);
-					writeTotalCellIfAllocated(row, 57, record2.getR23_TOT_VALS_LOANS_SPD(), deptRecord2 != null ? deptRecord2.getR23_TOT_VALS_LOANS_SPD() : null, createHelper);
-					writeTotalCellIfAllocated(row, 58, record2.getR23_NO_INQ_WEBMOB(), deptRecord2 != null ? deptRecord2.getR23_NO_INQ_WEBMOB() : null, createHelper);
-					writeTotalCellIfAllocated(row, 59, record2.getR23_NO_INQ_TRAD(), deptRecord2 != null ? deptRecord2.getR23_NO_INQ_TRAD() : null, createHelper);
-					writeTotalCellIfAllocated(row, 60, record2.getR23_NO_RET_POS(), deptRecord2 != null ? deptRecord2.getR23_NO_RET_POS() : null, createHelper);
-					writeTotalCellIfAllocated(row, 61, record2.getR23_AMT_POS_GATE(), deptRecord2 != null ? deptRecord2.getR23_AMT_POS_GATE() : null, createHelper);
-					writeTotalCellIfAllocated(row, 62, record2.getR23_NO_TRAN_SVF_BNK(), deptRecord2 != null ? deptRecord2.getR23_NO_TRAN_SVF_BNK() : null, createHelper);
-					writeTotalCellIfAllocated(row, 63, record2.getR23_AMT_RET_SVF_BNK(), deptRecord2 != null ? deptRecord2.getR23_AMT_RET_SVF_BNK() : null, createHelper);
-					writeTotalCellIfAllocated(row, 64, record2.getR23_TOT_WEB_MOB_VIRT(), deptRecord2 != null ? deptRecord2.getR23_TOT_WEB_MOB_VIRT() : null, createHelper);
-					writeTotalCellIfAllocated(row, 65, record2.getR23_VAL_UNCL_SVF(), deptRecord2 != null ? deptRecord2.getR23_VAL_UNCL_SVF() : null, createHelper);
-					writeTotalCellIfAllocated(row, 66, record2.getR23_NO_CON_LOW_RSK(), deptRecord2 != null ? deptRecord2.getR23_NO_CON_LOW_RSK() : null, createHelper);
-					writeTotalCellIfAllocated(row, 67, record2.getR23_NO_CON_HIGH_RSK(), deptRecord2 != null ? deptRecord2.getR23_NO_CON_HIGH_RSK() : null, createHelper);
+					writeTotalCellIfAllocated(row, 5, record2.getR23_RET_ASET_LTS(), deptRecord2 != null ? deptRecord2.getR23_RET_ASET_LTS() : null, createHelper, "R23_RET_ASET_LTS");
+					writeTotalCellIfAllocated(row, 6, record2.getR23_RET_ASET_LTSME(), deptRecord2 != null ? deptRecord2.getR23_RET_ASET_LTSME() : null, createHelper, "R23_RET_ASET_LTSME");
+					writeTotalCellIfAllocated(row, 7, record2.getR23_RET_ASET_SME_GUR(), deptRecord2 != null ? deptRecord2.getR23_RET_ASET_SME_GUR() : null, createHelper, "R23_RET_ASET_SME_GUR");
+					writeTotalCellIfAllocated(row, 8, record2.getR23_RET_LOAN_DIS(), deptRecord2 != null ? deptRecord2.getR23_RET_LOAN_DIS() : null, createHelper, "R23_RET_LOAN_DIS");
+					writeTotalCellIfAllocated(row, 9, record2.getR23_RET_ASET_LOAN_SME(), deptRecord2 != null ? deptRecord2.getR23_RET_ASET_LOAN_SME() : null, createHelper, "R23_RET_ASET_LOAN_SME");
+					writeTotalCellIfAllocated(row, 10, record2.getR23_PER_LOAN_WEB(), deptRecord2 != null ? deptRecord2.getR23_PER_LOAN_WEB() : null, createHelper, "R23_PER_LOAN_WEB");
+					writeTotalCellIfAllocated(row, 11, record2.getR23_LOAN_SME_WEB_MOB(), deptRecord2 != null ? deptRecord2.getR23_LOAN_SME_WEB_MOB() : null, createHelper, "R23_LOAN_SME_WEB_MOB");
+					writeTotalCellIfAllocated(row, 12, record2.getR23_NO_COMPDIGI_MOB(), deptRecord2 != null ? deptRecord2.getR23_NO_COMPDIGI_MOB() : null, createHelper, "R23_NO_COMPDIGI_MOB");
+					writeTotalCellIfAllocated(row, 13, record2.getR23_NO_COMP_TRADCALL(), deptRecord2 != null ? deptRecord2.getR23_NO_COMP_TRADCALL() : null, createHelper, "R23_NO_COMP_TRADCALL");
+					writeTotalCellIfAllocated(row, 14, record2.getR23_PER_COMPDIGI_WEB(), deptRecord2 != null ? deptRecord2.getR23_PER_COMPDIGI_WEB() : null, createHelper, "R23_PER_COMPDIGI_WEB");
+					writeTotalCellIfAllocated(row, 15, record2.getR23_PER_COM_TRADCALL(), deptRecord2 != null ? deptRecord2.getR23_PER_COM_TRADCALL() : null, createHelper, "R23_PER_COM_TRADCALL");
+					writeTotalCellIfAllocated(row, 16, record2.getR23_TOT_REV_PREV(), deptRecord2 != null ? deptRecord2.getR23_TOT_REV_PREV() : null, createHelper, "R23_TOT_REV_PREV");
+					writeTotalCellIfAllocated(row, 17, record2.getR23_PROF_LOSS_PREV(), deptRecord2 != null ? deptRecord2.getR23_PROF_LOSS_PREV() : null, createHelper, "R23_PROF_LOSS_PREV");
+					writeTotalCellIfAllocated(row, 18, record2.getR23_PROF_MARG_PORTFOLIO(), deptRecord2 != null ? deptRecord2.getR23_PROF_MARG_PORTFOLIO() : null, createHelper, "R23_PROF_MARG_PORTFOLIO");
+					writeTotalCellIfAllocated(row, 19, record2.getR23_TOT_RET_ASET_PREV(), deptRecord2 != null ? deptRecord2.getR23_TOT_RET_ASET_PREV() : null, createHelper, "R23_TOT_RET_ASET_PREV");
+					writeTotalCellIfAllocated(row, 20, record2.getR23_NP_LOAN_PREV(), deptRecord2 != null ? deptRecord2.getR23_NP_LOAN_PREV() : null, createHelper, "R23_NP_LOAN_PREV");
+					writeTotalCellIfAllocated(row, 21, record2.getR23_NON_CON_ONLAST_PREV(), deptRecord2 != null ? deptRecord2.getR23_NON_CON_ONLAST_PREV() : null, createHelper, "R23_NON_CON_ONLAST_PREV");
+					writeTotalCellIfAllocated(row, 22, record2.getR23_TOT_BRAN_PREV(), deptRecord2 != null ? deptRecord2.getR23_TOT_BRAN_PREV() : null, createHelper, "R23_TOT_BRAN_PREV");
+					writeTotalCellIfAllocated(row, 23, record2.getR23_TOT_REV_RET_CUR(), deptRecord2 != null ? deptRecord2.getR23_TOT_REV_RET_CUR() : null, createHelper, "R23_TOT_REV_RET_CUR");
+					writeTotalCellIfAllocated(row, 24, record2.getR23_PROF_LOS_PORT_CUR(), deptRecord2 != null ? deptRecord2.getR23_PROF_LOS_PORT_CUR() : null, createHelper, "R23_PROF_LOS_PORT_CUR");
+					writeTotalCellIfAllocated(row, 25, record2.getR23_PROF_MARG_PERC_CUR(), deptRecord2 != null ? deptRecord2.getR23_PROF_MARG_PERC_CUR() : null, createHelper, "R23_PROF_MARG_PERC_CUR");
+					writeTotalCellIfAllocated(row, 26, record2.getR23_TOT_RET_ASET_CUR(), deptRecord2 != null ? deptRecord2.getR23_TOT_RET_ASET_CUR() : null, createHelper, "R23_TOT_RET_ASET_CUR");
+					writeTotalCellIfAllocated(row, 27, record2.getR23_NON_PER_RET_PORT_CUR(), deptRecord2 != null ? deptRecord2.getR23_NON_PER_RET_PORT_CUR() : null, createHelper, "R23_NON_PER_RET_PORT_CUR");
+					writeTotalCellIfAllocated(row, 28, record2.getR23_NO_CON_LAST_CUR(), deptRecord2 != null ? deptRecord2.getR23_NO_CON_LAST_CUR() : null, createHelper, "R23_NO_CON_LAST_CUR");
+					writeTotalCellIfAllocated(row, 29, record2.getR23_TOT_BRANCH_CUR(), deptRecord2 != null ? deptRecord2.getR23_TOT_BRANCH_CUR() : null, createHelper, "R23_TOT_BRANCH_CUR");
+					writeTotalCellIfAllocated(row, 30, record2.getR23_TOT_REV_T1(), deptRecord2 != null ? deptRecord2.getR23_TOT_REV_T1() : null, createHelper, "R23_TOT_REV_T1");
+					writeTotalCellIfAllocated(row, 31, record2.getR23_PROF_LOS_T1(), deptRecord2 != null ? deptRecord2.getR23_PROF_LOS_T1() : null, createHelper, "R23_PROF_LOS_T1");
+					writeTotalCellIfAllocated(row, 32, record2.getR23_PROF_MARG_T1(), deptRecord2 != null ? deptRecord2.getR23_PROF_MARG_T1() : null, createHelper, "R23_PROF_MARG_T1");
+					writeTotalCellIfAllocated(row, 33, record2.getR23_TOT_RET_ASET_T1(), deptRecord2 != null ? deptRecord2.getR23_TOT_RET_ASET_T1() : null, createHelper, "R23_TOT_RET_ASET_T1");
+					writeTotalCellIfAllocated(row, 34, record2.getR23_NON_PERF_PORT_T1(), deptRecord2 != null ? deptRecord2.getR23_NON_PERF_PORT_T1() : null, createHelper, "R23_NON_PERF_PORT_T1");
+					writeTotalCellIfAllocated(row, 35, record2.getR23_NO_CON_LAST_T1(), deptRecord2 != null ? deptRecord2.getR23_NO_CON_LAST_T1() : null, createHelper, "R23_NO_CON_LAST_T1");
+					writeTotalCellIfAllocated(row, 36, record2.getR23_TOT_BRANCH_T1(), deptRecord2 != null ? deptRecord2.getR23_TOT_BRANCH_T1() : null, createHelper, "R23_TOT_BRANCH_T1");
+					writeTotalCellIfAllocated(row, 37, record2.getR23_TOT_REV_T2(), deptRecord2 != null ? deptRecord2.getR23_TOT_REV_T2() : null, createHelper, "R23_TOT_REV_T2");
+					writeTotalCellIfAllocated(row, 38, record2.getR23_PROF_LOS_T2(), deptRecord2 != null ? deptRecord2.getR23_PROF_LOS_T2() : null, createHelper, "R23_PROF_LOS_T2");
+					writeTotalCellIfAllocated(row, 39, record2.getR23_PROF_MARG_T2(), deptRecord2 != null ? deptRecord2.getR23_PROF_MARG_T2() : null, createHelper, "R23_PROF_MARG_T2");
+					writeTotalCellIfAllocated(row, 40, record2.getR23_TOT_RET_ASET_T2(), deptRecord2 != null ? deptRecord2.getR23_TOT_RET_ASET_T2() : null, createHelper, "R23_TOT_RET_ASET_T2");
+					writeTotalCellIfAllocated(row, 41, record2.getR23_NON_PERF_PORT_T2(), deptRecord2 != null ? deptRecord2.getR23_NON_PERF_PORT_T2() : null, createHelper, "R23_NON_PERF_PORT_T2");
+					writeTotalCellIfAllocated(row, 42, record2.getR23_NO_CON_LAST_T2(), deptRecord2 != null ? deptRecord2.getR23_NO_CON_LAST_T2() : null, createHelper, "R23_NO_CON_LAST_T2");
+					writeTotalCellIfAllocated(row, 43, record2.getR23_TOT_BRANCH_T2(), deptRecord2 != null ? deptRecord2.getR23_TOT_BRANCH_T2() : null, createHelper, "R23_TOT_BRANCH_T2");
+					writeTotalCellIfAllocated(row, 44, record2.getR23_TOT_REV_T3(), deptRecord2 != null ? deptRecord2.getR23_TOT_REV_T3() : null, createHelper, "R23_TOT_REV_T3");
+					writeTotalCellIfAllocated(row, 45, record2.getR23_PROF_LOS_T3(), deptRecord2 != null ? deptRecord2.getR23_PROF_LOS_T3() : null, createHelper, "R23_PROF_LOS_T3");
+					writeTotalCellIfAllocated(row, 46, record2.getR23_PROF_MARG_T3(), deptRecord2 != null ? deptRecord2.getR23_PROF_MARG_T3() : null, createHelper, "R23_PROF_MARG_T3");
+					writeTotalCellIfAllocated(row, 47, record2.getR23_TOT_RET_ASET_T3(), deptRecord2 != null ? deptRecord2.getR23_TOT_RET_ASET_T3() : null, createHelper, "R23_TOT_RET_ASET_T3");
+					writeTotalCellIfAllocated(row, 48, record2.getR23_NON_PERF_PORT_T3(), deptRecord2 != null ? deptRecord2.getR23_NON_PERF_PORT_T3() : null, createHelper, "R23_NON_PERF_PORT_T3");
+					writeTotalCellIfAllocated(row, 49, record2.getR23_NO_CON_LAST_T3(), deptRecord2 != null ? deptRecord2.getR23_NO_CON_LAST_T3() : null, createHelper, "R23_NO_CON_LAST_T3");
+					writeTotalCellIfAllocated(row, 50, record2.getR23_TOT_BRANCH_T3(), deptRecord2 != null ? deptRecord2.getR23_TOT_BRANCH_T3() : null, createHelper, "R23_TOT_BRANCH_T3");
+					writeTotalCellIfAllocated(row, 51, record2.getR23_NPL_SPD(), deptRecord2 != null ? deptRecord2.getR23_NPL_SPD() : null, createHelper, "R23_NPL_SPD");
+					writeTotalCellIfAllocated(row, 52, record2.getR23_RECO_NPL_SPD(), deptRecord2 != null ? deptRecord2.getR23_RECO_NPL_SPD() : null, createHelper, "R23_RECO_NPL_SPD");
+					writeTotalCellIfAllocated(row, 53, record2.getR23_NO_CON_ONBO_DIGI(), deptRecord2 != null ? deptRecord2.getR23_NO_CON_ONBO_DIGI() : null, createHelper, "R23_NO_CON_ONBO_DIGI");
+					writeTotalCellIfAllocated(row, 54, record2.getR23_NO_ACCS_AML(), deptRecord2 != null ? deptRecord2.getR23_NO_ACCS_AML() : null, createHelper, "R23_NO_ACCS_AML");
+					writeTotalCellIfAllocated(row, 55, record2.getR23_TOT_ACC_LOAN_AML(), deptRecord2 != null ? deptRecord2.getR23_TOT_ACC_LOAN_AML() : null, createHelper, "R23_TOT_ACC_LOAN_AML");
+					writeTotalCellIfAllocated(row, 56, record2.getR23_TOT_NEW_ACCS_SPD(), deptRecord2 != null ? deptRecord2.getR23_TOT_NEW_ACCS_SPD() : null, createHelper, "R23_TOT_NEW_ACCS_SPD");
+					writeTotalCellIfAllocated(row, 57, record2.getR23_TOT_VALS_LOANS_SPD(), deptRecord2 != null ? deptRecord2.getR23_TOT_VALS_LOANS_SPD() : null, createHelper, "R23_TOT_VALS_LOANS_SPD");
+					writeTotalCellIfAllocated(row, 58, record2.getR23_NO_INQ_WEBMOB(), deptRecord2 != null ? deptRecord2.getR23_NO_INQ_WEBMOB() : null, createHelper, "R23_NO_INQ_WEBMOB");
+					writeTotalCellIfAllocated(row, 59, record2.getR23_NO_INQ_TRAD(), deptRecord2 != null ? deptRecord2.getR23_NO_INQ_TRAD() : null, createHelper, "R23_NO_INQ_TRAD");
+					writeTotalCellIfAllocated(row, 60, record2.getR23_NO_RET_POS(), deptRecord2 != null ? deptRecord2.getR23_NO_RET_POS() : null, createHelper, "R23_NO_RET_POS");
+					writeTotalCellIfAllocated(row, 61, record2.getR23_AMT_POS_GATE(), deptRecord2 != null ? deptRecord2.getR23_AMT_POS_GATE() : null, createHelper, "R23_AMT_POS_GATE");
+					writeTotalCellIfAllocated(row, 62, record2.getR23_NO_TRAN_SVF_BNK(), deptRecord2 != null ? deptRecord2.getR23_NO_TRAN_SVF_BNK() : null, createHelper, "R23_NO_TRAN_SVF_BNK");
+					writeTotalCellIfAllocated(row, 63, record2.getR23_AMT_RET_SVF_BNK(), deptRecord2 != null ? deptRecord2.getR23_AMT_RET_SVF_BNK() : null, createHelper, "R23_AMT_RET_SVF_BNK");
+					writeTotalCellIfAllocated(row, 64, record2.getR23_TOT_WEB_MOB_VIRT(), deptRecord2 != null ? deptRecord2.getR23_TOT_WEB_MOB_VIRT() : null, createHelper, "R23_TOT_WEB_MOB_VIRT");
+					writeTotalCellIfAllocated(row, 65, record2.getR23_VAL_UNCL_SVF(), deptRecord2 != null ? deptRecord2.getR23_VAL_UNCL_SVF() : null, createHelper, "R23_VAL_UNCL_SVF");
+					writeTotalCellIfAllocated(row, 66, record2.getR23_NO_CON_LOW_RSK(), deptRecord2 != null ? deptRecord2.getR23_NO_CON_LOW_RSK() : null, createHelper, "R23_NO_CON_LOW_RSK");
+					writeTotalCellIfAllocated(row, 67, record2.getR23_NO_CON_HIGH_RSK(), deptRecord2 != null ? deptRecord2.getR23_NO_CON_HIGH_RSK() : null, createHelper, "R23_NO_CON_HIGH_RSK");
 
 				}
 				evaluateMcFormulas(workbook, jobId);
@@ -5125,17 +5139,17 @@ public class RT_MC_TABLE_ALL_Service {
 					if (row == null) {
 						row = sheet.createRow(23);
 					}
-					writeTotalCellIfAllocated(row, 5, record.getR24_NO_RET_CON_SPD(), deptRecord != null ? deptRecord.getR24_NO_RET_CON_SPD() : null, createHelper);
-					writeTotalCellIfAllocated(row, 6, record.getR24_NO_ISC_SPD(), deptRecord != null ? deptRecord.getR24_NO_ISC_SPD() : null, createHelper);
-					writeTotalCellIfAllocated(row, 7, record.getR24_NO_SME_CON_ISC(), deptRecord != null ? deptRecord.getR24_NO_SME_CON_ISC() : null, createHelper);
-					writeTotalCellIfAllocated(row, 8, record.getR24_NO_SME_ISC(), deptRecord != null ? deptRecord.getR24_NO_SME_ISC() : null, createHelper);
-					writeTotalCellIfAllocated(row, 9, record.getR24_TOT_AGE_OUT(), deptRecord != null ? deptRecord.getR24_TOT_AGE_OUT() : null, createHelper);
-					writeTotalCellIfAllocated(row, 10, record.getR24_TOT_PONT_SALE(), deptRecord != null ? deptRecord.getR24_TOT_PONT_SALE() : null, createHelper);
-					writeTotalCellIfAllocated(row, 11, record.getR24_TOT_MER_SPD(), deptRecord != null ? deptRecord.getR24_TOT_MER_SPD() : null, createHelper);
-					writeTotalCellIfAllocated(row, 12, record.getR24_RET_SIZE_ISC_AED(), deptRecord != null ? deptRecord.getR24_RET_SIZE_ISC_AED() : null, createHelper);
-					writeTotalCellIfAllocated(row, 13, record.getR24_RET_ASSE_LON_RET(), deptRecord != null ? deptRecord.getR24_RET_ASSE_LON_RET() : null, createHelper);
-					writeTotalCellIfAllocated(row, 14, record.getR24_RET_ASSE_LOAN_SME(), deptRecord != null ? deptRecord.getR24_RET_ASSE_LOAN_SME() : null, createHelper);
-					writeTotalCellIfAllocated(row, 15, record.getR24_NO_COMP_ISLAMIC(), deptRecord != null ? deptRecord.getR24_NO_COMP_ISLAMIC() : null, createHelper);
+					writeTotalCellIfAllocated(row, 5, record.getR24_NO_RET_CON_SPD(), deptRecord != null ? deptRecord.getR24_NO_RET_CON_SPD() : null, createHelper, "R24_NO_RET_CON_SPD");
+					writeTotalCellIfAllocated(row, 6, record.getR24_NO_ISC_SPD(), deptRecord != null ? deptRecord.getR24_NO_ISC_SPD() : null, createHelper, "R24_NO_ISC_SPD");
+					writeTotalCellIfAllocated(row, 7, record.getR24_NO_SME_CON_ISC(), deptRecord != null ? deptRecord.getR24_NO_SME_CON_ISC() : null, createHelper, "R24_NO_SME_CON_ISC");
+					writeTotalCellIfAllocated(row, 8, record.getR24_NO_SME_ISC(), deptRecord != null ? deptRecord.getR24_NO_SME_ISC() : null, createHelper, "R24_NO_SME_ISC");
+					writeTotalCellIfAllocated(row, 9, record.getR24_TOT_AGE_OUT(), deptRecord != null ? deptRecord.getR24_TOT_AGE_OUT() : null, createHelper, "R24_TOT_AGE_OUT");
+					writeTotalCellIfAllocated(row, 10, record.getR24_TOT_PONT_SALE(), deptRecord != null ? deptRecord.getR24_TOT_PONT_SALE() : null, createHelper, "R24_TOT_PONT_SALE");
+					writeTotalCellIfAllocated(row, 11, record.getR24_TOT_MER_SPD(), deptRecord != null ? deptRecord.getR24_TOT_MER_SPD() : null, createHelper, "R24_TOT_MER_SPD");
+					writeTotalCellIfAllocated(row, 12, record.getR24_RET_SIZE_ISC_AED(), deptRecord != null ? deptRecord.getR24_RET_SIZE_ISC_AED() : null, createHelper, "R24_RET_SIZE_ISC_AED");
+					writeTotalCellIfAllocated(row, 13, record.getR24_RET_ASSE_LON_RET(), deptRecord != null ? deptRecord.getR24_RET_ASSE_LON_RET() : null, createHelper, "R24_RET_ASSE_LON_RET");
+					writeTotalCellIfAllocated(row, 14, record.getR24_RET_ASSE_LOAN_SME(), deptRecord != null ? deptRecord.getR24_RET_ASSE_LOAN_SME() : null, createHelper, "R24_RET_ASSE_LOAN_SME");
+					writeTotalCellIfAllocated(row, 15, record.getR24_NO_COMP_ISLAMIC(), deptRecord != null ? deptRecord.getR24_NO_COMP_ISLAMIC() : null, createHelper, "R24_NO_COMP_ISLAMIC");
 
 				}
 				evaluateMcFormulas(workbook, jobId);
@@ -5482,6 +5496,7 @@ public class RT_MC_TABLE_ALL_Service {
 		long started = System.currentTimeMillis();
 		logger.info("MC download jobId={} opening sheet index {}", jobId, index);
 		Sheet sheet = workbook.getSheetAt(index);
+		MC_CURRENT_EXPORT_MODE.set(resolveFormModeForSheetIndex(index));
 		logger.info("MC download jobId={} sheet index {} name='{}' opened elapsedMs={}", jobId, index,
 				sheet == null ? "" : sheet.getSheetName(), System.currentTimeMillis() - started);
 		return sheet;
@@ -5509,13 +5524,74 @@ public class RT_MC_TABLE_ALL_Service {
 	// True while the departments sheet (branch DEPT) is being written: its cells hold the labels themselves,
 	// so they must be written as they are and never calculated.
 	private static final ThreadLocal<Boolean> MC_DEPT_SHEET_DOWNLOAD = new ThreadLocal<Boolean>();
+	private static final ThreadLocal<Boolean> MC_IS_DIFF_DOWNLOAD = new ThreadLocal<Boolean>();
+	private static final ThreadLocal<Map<String, Set<String>>> MC_ACTIVE_MAPPED_BY_MODE = new ThreadLocal<Map<String, Set<String>>>();
+	private static final ThreadLocal<String> MC_CURRENT_EXPORT_MODE = new ThreadLocal<String>();
+
+	private String resolveFormModeForSheetIndex(int index) {
+		switch (index) {
+		case 3:
+			return "bankinformation";
+		case 4:
+			return "bankconsumers";
+		case 5:
+			return "complaints";
+		case 6:
+			return "retailproducts";
+		case 7:
+			return "bankemployee";
+		case 8:
+			return "trainings";
+		case 9:
+			return "additionalinformation";
+		case 10:
+			return "islamicbanking";
+		case 11:
+			return "conductcultureassessment";
+		default:
+			return "";
+		}
+	}
+
+	private Map<String, Set<String>> loadActiveMappedTargetsByMode() {
+		Map<String, Set<String>> map = new HashMap<>();
+		try {
+			List<RT_MC_MAPPING_RULES_ENTITY> rules = rtMcMappingRulesRepo.findByActiveFlgOrderByExecOrderAsc("Y");
+			if (rules != null) {
+				for (RT_MC_MAPPING_RULES_ENTITY r : rules) {
+					String mode = r.getTargetFormMode() != null ? r.getTargetFormMode().trim().toLowerCase() : "";
+					String cell = r.getTargetCell() != null ? r.getTargetCell().trim().toUpperCase() : "";
+					if (!mode.isEmpty() && !cell.isEmpty()) {
+						map.computeIfAbsent(mode, k -> new HashSet<>()).add(cell);
+					}
+				}
+			}
+		} catch (Exception e) {
+			logger.warn("Could not load RT_MC_MAPPING_RULES for Excel export: {}", e.getMessage());
+		}
+		return map;
+	}
+
+	private boolean isMappedTarget(String cellName) {
+		if (cellName == null || cellName.trim().isEmpty()) {
+			return false;
+		}
+		Map<String, Set<String>> byMode = MC_ACTIVE_MAPPED_BY_MODE.get();
+		String mode = MC_CURRENT_EXPORT_MODE.get();
+		if (byMode == null || mode == null || mode.isEmpty()) {
+			return false;
+		}
+		Set<String> cells = byMode.get(mode);
+		return cells != null && cells.contains(cellName.trim().toUpperCase());
+	}
 
 	private boolean isNotApplicableLabel(Object deptValue) {
 		if (deptValue == null) {
 			return false;
 		}
 		String lower = deptValue.toString().trim().toLowerCase();
-		return "na".equals(lower) || "n/a".equals(lower) || lower.contains("not applicable");
+		return "na".equals(lower) || "n/a".equals(lower) || "nav".equals(lower)
+				|| lower.contains("not applicable") || lower.contains("not available");
 	}
 
 	private boolean isZeroNumericToken(String token) {
@@ -5527,15 +5603,23 @@ public class RT_MC_TABLE_ALL_Service {
 	}
 
 	// Total row rules:
-	// - Not Applicable -> remove template formula (clear cell)
-	// - Department or Function allocated -> write direct DB value (no backend calculation)
+	// - Not Applicable / Not Available -> remove template formula (clear cell)
+	// - Department or Function allocated -> write direct DB value
+	// - Active Mapping Rule target -> write direct DB value
 	// - Nothing allocated -> do not touch cell (template formula remains intact)
 	private void writeTotalCellIfAllocated(Row row, int colIndex, Object dataValue, Object deptValue, CreationHelper helper) {
+		writeTotalCellIfAllocated(row, colIndex, dataValue, deptValue, helper, null);
+	}
+
+	private void writeTotalCellIfAllocated(Row row, int colIndex, Object dataValue, Object deptValue,
+			CreationHelper helper, String cellName) {
 		if (Boolean.TRUE.equals(MC_DEPT_SHEET_DOWNLOAD.get())) {
 			if (isDeptAllocated(deptValue)) {
 				updateCellPreserveStyle(row, colIndex, dataValue, null, helper);
 			} else if (isNotApplicableLabel(deptValue)) {
 				updateCellPreserveStyle(row, colIndex, dataValue != null ? dataValue : deptValue, null, helper);
+			} else if (Boolean.TRUE.equals(MC_IS_DIFF_DOWNLOAD.get()) && isMappedTarget(cellName) && dataValue != null) {
+				updateCellPreserveStyle(row, colIndex, dataValue, null, helper);
 			}
 			return;
 		}
@@ -5545,10 +5629,10 @@ public class RT_MC_TABLE_ALL_Service {
 			return;
 		}
 
-		if (isDeptAllocated(deptValue)) {
+		if (isDeptAllocated(deptValue) || isMappedTarget(cellName)) {
 			updateCellPreserveStyle(row, colIndex, dataValue, null, helper);
 		}
-		// Nothing allocated: leave the template cell untouched so its formula takes over.
+		// Nothing allocated and not mapped: leave the template cell untouched so its formula takes over.
 	}
 
 	private void clearTotalCell(Row row, int colIndex) {
@@ -5591,9 +5675,21 @@ public class RT_MC_TABLE_ALL_Service {
 	        cell.setCellType(Cell.CELL_TYPE_BLANK);
 	    } else {
 	        try {
-	            double numericValue = (value instanceof Number)
-	                    ? ((Number) value).doubleValue()
-	                    : Double.parseDouble(value.toString().trim());
+	            double numericValue;
+	            boolean parsedPercent = false;
+	            if (value instanceof Number) {
+	                numericValue = ((Number) value).doubleValue();
+	            } else {
+	                String cleaned = value.toString().trim().replace(",", "");
+	                if (cleaned.endsWith("%")) {
+	                    parsedPercent = true;
+	                    cleaned = cleaned.substring(0, cleaned.length() - 1).trim();
+	                }
+	                numericValue = Double.parseDouble(cleaned);
+	                if (parsedPercent) {
+	                    numericValue = numericValue / 100.0;
+	                }
+	            }
 
 	            boolean isWhole = !Double.isInfinite(numericValue) && numericValue == Math.floor(numericValue);
 	            CellStyle currentStyle = cell.getCellStyle();
@@ -5604,7 +5700,12 @@ public class RT_MC_TABLE_ALL_Service {
 	            boolean isDotFormat = existingFmt != null && existingFmt.matches("0\\.#+");
 	            boolean isSciFormat = fmtUpper.contains("E+") || fmtUpper.contains("E-");
 
-	            if ((formatStr == null || formatStr.isEmpty()) && (isGeneral || isDotFormat || isSciFormat)) {
+	            if (parsedPercent && (existingFmt == null || !existingFmt.contains("%"))) {
+	                CellStyle newStyle = row.getSheet().getWorkbook().createCellStyle();
+	                newStyle.cloneStyleFrom(currentStyle);
+	                newStyle.setDataFormat(helper.createDataFormat().getFormat("0.00%"));
+	                cell.setCellStyle(newStyle);
+	            } else if ((formatStr == null || formatStr.isEmpty()) && (isGeneral || isDotFormat || isSciFormat)) {
 	                String wanted = isWhole ? "0" : "0.##############";
 	                if (!wanted.equals(existingFmt)) {
 	                    CellStyle newStyle = row.getSheet().getWorkbook().createCellStyle();
@@ -5629,11 +5730,11 @@ public class RT_MC_TABLE_ALL_Service {
 		String formattedDate = formatter.format(updatedData.getREPORT_DATE());
 		List<RT_MC_TABLE1_ENTITY> rawdata = RT_MC_TABLE1_REPO.findByReportDateAndBranchCode(formattedDate,
 				updatedData.getBRANCH_CODE());
-		RT_MC_TABLE1_ENTITY existing = rawdata.get(0);
 		if (rawdata == null || rawdata.isEmpty()) {
 	        System.err.println("Audit skipped: No existing data found for " + formattedDate);
 	        return;
 	    }
+		RT_MC_TABLE1_ENTITY existing = rawdata.get(0);
 		String uniqueIdValues = formatter.format(updatedData.getREPORT_DATE()) + " - " + updatedData.getBRANCH_CODE();
 
 		auditservice.compareMCEntitiesManualGrouped(existing, updatedData, uniqueIdValues, screenName("bankinformation"),
@@ -5646,12 +5747,12 @@ public class RT_MC_TABLE_ALL_Service {
 		String formattedDate = formatter.format(updatedData.getREPORT_DATE());
 		List<RT_MC_TABLE2_1_ENTITY> rawdata = RT_MC_TABLE2_1_REPO.findByReportDateAndBranchCode(formattedDate,
 				updatedData.getBRANCH_CODE());
-		RT_MC_TABLE2_1_ENTITY existing = rawdata.get(0);
 
 		if (rawdata == null || rawdata.isEmpty()) {
 	        System.err.println("Audit skipped: No existing data found for " + formattedDate);
 	        return;
 	    }
+		RT_MC_TABLE2_1_ENTITY existing = rawdata.get(0);
 		String uniqueIdValues = formatter.format(updatedData.getREPORT_DATE()) + " - " + updatedData.getBRANCH_CODE();
 
 		auditservice.compareMCEntitiesManualGrouped(existing, updatedData, uniqueIdValues, screenName("bankconsumers"),

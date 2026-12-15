@@ -89,6 +89,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.WebDataBinder;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -227,14 +228,17 @@ public class RT_MC_NavigationController {
 		md.addAttribute("md", deptOptions);
 		md.addAttribute("funcList", funcOptions);
 		List<RT_MC_SPECIAL_ALLOCATIONS_ENTITY> specialAllocList = Collections.emptyList();
+		String resolvedMode = (formmode == null || formmode.trim().isEmpty() || "null".equalsIgnoreCase(formmode))
+				? "bankinformation"
+				: formmode.trim().toLowerCase();
 		try {
-			if (formmode != null && !formmode.trim().isEmpty()) {
-				specialAllocList = rtMcSpecialAllocationsRepo.findByFormMode(formmode.trim());
-			}
+			specialAllocList = rtMcSpecialAllocationsRepo.findByFormMode(resolvedMode);
 		} catch (Exception e) {
 			logger.warn("Could not load special allocations from RT_MC_SPECIAL_ALLOCATIONS: {}", e.getMessage());
 		}
 		md.addAttribute("specialAllocList", specialAllocList);
+		md.addAttribute("mcMappedTargets",
+				new ArrayList<>(mcMappingEngineService.getActiveTargetCellsForFormMode(resolvedMode)));
 		System.out.println("branch : " + branch);
 		
 		if (reportDate == null || reportDate.isEmpty()) {
@@ -272,37 +276,26 @@ public class RT_MC_NavigationController {
 		String sessionId = req.getSession().getId();
 		//System.out.println("Session ID : "+sessionId);
 		
-		if((ROLEID=="MGR"|| ROLEID.equals("MGR")||ROLEID=="SUP-ADM"||ROLEID.equals("SUP-ADM")||ROLEID=="ADM-M"||ROLEID.equals("ADM-M")||ROLEID=="ADM-C"||ROLEID.equals("ADM-C") )&& !(deptvalid == "YES" || deptvalid.equals("YES"))) {
+		if (("MGR".equals(ROLEID) || "SUP-ADM".equals(ROLEID) || "ADM-M".equals(ROLEID) || "ADM-C".equals(ROLEID))
+				&& !"YES".equals(deptvalid)) {
 			mgrsummary = "YES";
-//			if ("bankinformation".equalsIgnoreCase(formmode) || formmode == null || "null".equalsIgnoreCase(formmode)) {
-//				
-//				Map<String, Object> reportData = rT_MC_TABLE_Service.getManagerViewData(reportDate,timeperiod);
-//		        
-//		        md.addAttribute("quarterDates", reportData.get("headerDates"));
-//		        md.addAttribute("reportRows", reportData.get("reportRows"));
-//		        md.addAttribute("yearDates", reportData.get("yearDates"));
-//		        
-//				md.addAttribute("formmode", "bankinformation");
-//			}
-}
-//		else {
-			md.addAttribute("mgrscreen", mgrsummary);
+		}
+		md.addAttribute("mgrscreen", mgrsummary);
 		if ("bankinformation".equalsIgnoreCase(formmode) || formmode == null || "null".equalsIgnoreCase(formmode)) {
-			if (deptvalid == "YES" || deptvalid.equals("YES")) {
+			if ("YES".equals(deptvalid)) {
 				List<RT_MC_TABLE1_ENTITY> reportlist = RT_MC_TABLE1_REPO.findBybranchcode("DEPT");
 
 				if (reportlist == null || reportlist.isEmpty()) {
-					System.out.println("Report Date : " + formatDate(reportlist.get(0).getREPORT_DATE()));
-					executeprocedure(
-							"RT_MC_TABLE1_PROCEDURE('" + formatDate(reportlist.get(0).getREPORT_DATE()) + "', 'DEPT')");
+					System.out.println("Report Date : " + reportDate);
+					executeprocedure("RT_MC_TABLE1_PROCEDURE('" + reportDate + "', 'DEPT')");
 					reportlist = RT_MC_TABLE1_REPO.findBybranchcode("DEPT");
 				}
 				
 				System.out.println("size : " + reportlist.size());
 				md.addAttribute("reportlist", reportlist);
 				md.addAttribute("DEPARTMENTVALIDATION", "YES");
-			} else {				
-		        if(mgrsummary == "YES" || mgrsummary.equals("YES")) {
+			} else {
+		        if ("YES".equals(mgrsummary)) {
 		        	formmode= "bankinformation";
 					Map<String, Object> reportData = rT_MC_TABLE_Service.getManagerViewData(formmode,reportDate,timeperiod);
 			        md.addAttribute("quarterDates", reportData.get("headerDates"));
@@ -335,14 +328,13 @@ public class RT_MC_NavigationController {
 		}
 
 		else if ("bankconsumers".equalsIgnoreCase(formmode)) {
-			if (deptvalid == "YES" || deptvalid.equals("YES")) {
+			if ("YES".equals(deptvalid)) {
 				List<RT_MC_TABLE2_1_ENTITY> reportlist1 = RT_MC_TABLE2_1_REPO.findBybranchcode("DEPT");
 				List<RT_MC_TABLE2_2_ENTITY> reportlist2 = RT_MC_TABLE2_2_REPO.findBybranchcode("DEPT");
 
 				if (reportlist1 == null || reportlist1.isEmpty()) {
-					System.out.println("Report Date :" + formatDate(reportlist1.get(0).getREPORT_DATE()));
-					executeprocedure("RT_MC_TABLE2_PROCEDURE('" + formatDate(reportlist1.get(0).getREPORT_DATE())
-							+ "', 'DEPT')");
+					System.out.println("Report Date :" + reportDate);
+					executeprocedure("RT_MC_TABLE2_PROCEDURE('" + reportDate + "', 'DEPT')");
 					reportlist1 = RT_MC_TABLE2_1_REPO.findBybranchcode("DEPT");
 					reportlist2 = RT_MC_TABLE2_2_REPO.findBybranchcode("DEPT");
 				}
@@ -352,7 +344,7 @@ public class RT_MC_NavigationController {
 				md.addAttribute("DEPARTMENTVALIDATION", "YES");
 
 			} else {
-				 if(mgrsummary == "YES" || mgrsummary.equals("YES")) {
+				 if ("YES".equals(mgrsummary)) {
 						Map<String, Object> reportData = rT_MC_TABLE_Service.getManagerViewData(formmode,reportDate,timeperiod);
 				        md.addAttribute("quarterDates", reportData.get("headerDates"));
 				        md.addAttribute("reportRows", reportData.get("reportRows"));
@@ -388,13 +380,12 @@ public class RT_MC_NavigationController {
 
 		else if ("complaints".equalsIgnoreCase(formmode)) {
 
-			if (deptvalid == "YES" || deptvalid.equals("YES")) {
+			if ("YES".equals(deptvalid)) {
 				List<RT_MC_TABLE3_ENTITY> reportlist = RT_MC_TABLE3_REPO.findBybranchcode("DEPT");
 
 				if (reportlist == null || reportlist.isEmpty()) {
-					System.out.println("Report Date : " + formatDate(reportlist.get(0).getREPORT_DATE()));
-					executeprocedure(
-							"RT_MC_TABLE3_PROCEDURE('" + formatDate(reportlist.get(0).getREPORT_DATE()) + "', 'DEPT')");
+					System.out.println("Report Date : " + reportDate);
+					executeprocedure("RT_MC_TABLE3_PROCEDURE('" + reportDate + "', 'DEPT')");
 					reportlist = RT_MC_TABLE3_REPO.findBybranchcode("DEPT");
 				}
 				
@@ -402,7 +393,7 @@ public class RT_MC_NavigationController {
 				md.addAttribute("reportlist", reportlist);
 				md.addAttribute("DEPARTMENTVALIDATION", "YES");
 			} else {
-				if(mgrsummary == "YES" || mgrsummary.equals("YES")) {
+				if ("YES".equals(mgrsummary)) {
 					Map<String, Object> reportData = rT_MC_TABLE_Service.getManagerViewData(formmode,reportDate,timeperiod);
 			        md.addAttribute("quarterDates", reportData.get("headerDates"));
 			        md.addAttribute("reportRows", reportData.get("reportRows"));
@@ -435,14 +426,13 @@ public class RT_MC_NavigationController {
 			md.addAttribute("formmode", "complaints");
 		} else if ("retailproducts".equalsIgnoreCase(formmode)) {
 
-			if (deptvalid == "YES" || deptvalid.equals("YES")) {
+			if ("YES".equals(deptvalid)) {
 				List<RT_MC_TABLE4_1_ENTITY> reportlist1 = RT_MC_TABLE4_1_REPO.findBybranchcode("DEPT");
 				List<RT_MC_TABLE4_2_ENTITY> reportlist2 = RT_MC_TABLE4_2_REPO.findBybranchcode("DEPT");
 
 				if (reportlist1 == null || reportlist1.isEmpty()) {
-					System.out.println("Report Date : " + formatDate(reportlist1.get(0).getREPORT_DATE()));
-					executeprocedure("RT_MC_TABLE4_PROCEDURE('" + formatDate(reportlist1.get(0).getREPORT_DATE())
-							+ "', 'DEPT')");
+					System.out.println("Report Date : " + reportDate);
+					executeprocedure("RT_MC_TABLE4_PROCEDURE('" + reportDate + "', 'DEPT')");
 					reportlist1 = RT_MC_TABLE4_1_REPO.findBybranchcode("DEPT");
 					reportlist2 = RT_MC_TABLE4_2_REPO.findBybranchcode("DEPT");
 				}
@@ -452,7 +442,7 @@ public class RT_MC_NavigationController {
 				md.addAttribute("DEPARTMENTVALIDATION", "YES");
 
 			} else {
-				if(mgrsummary == "YES" || mgrsummary.equals("YES")) {
+				if ("YES".equals(mgrsummary)) {
 					Map<String, Object> reportData = rT_MC_TABLE_Service.getManagerViewData(formmode,reportDate,timeperiod);
 			        md.addAttribute("quarterDates", reportData.get("headerDates"));
 			        md.addAttribute("reportRows", reportData.get("reportRows"));
@@ -469,9 +459,9 @@ public class RT_MC_NavigationController {
 				List<RT_MC_TABLE4_2_ENTITY> deptreportlist2 = RT_MC_TABLE4_2_REPO.findBybranchcode("DEPT");
 
 				if ((deptreportlist1 == null || deptreportlist1.isEmpty())
-						&& (reportlist1 != null && !reportlist1.isEmpty())) {
+						&& (reportlist != null && !reportlist.isEmpty())) {
 					 System.out.println("Report Date : "+formatDate(reportlist.get(0).getREPORT_DATE()));
-					executeprocedure("RT_MC_TABLE4_PROCEDURE('" + formatDate(reportlist1.get(0).getREPORT_DATE())
+					executeprocedure("RT_MC_TABLE4_PROCEDURE('" + formatDate(reportlist.get(0).getREPORT_DATE())
 							+ "', 'DEPT')");
 					deptreportlist1 = RT_MC_TABLE4_1_REPO.findBybranchcode("DEPT");
 					deptreportlist2 = RT_MC_TABLE4_2_REPO.findBybranchcode("DEPT");
@@ -486,13 +476,12 @@ public class RT_MC_NavigationController {
 			}
 			md.addAttribute("formmode", "retailproducts");
 		} else if ("bankemployee".equalsIgnoreCase(formmode)) {
-			if (deptvalid == "YES" || deptvalid.equals("YES")) {
+			if ("YES".equals(deptvalid)) {
 				List<RT_MC_TABLE5_ENTITY> reportlist = RT_MC_TABLE5_REPO.findBybranchcode("DEPT");
 
 				if (reportlist == null || reportlist.isEmpty()) {
-					System.out.println("Report Date : " + formatDate(reportlist.get(0).getREPORT_DATE()));
-					executeprocedure(
-							"RT_MC_TABLE5_PROCEDURE('" + formatDate(reportlist.get(0).getREPORT_DATE()) + "', 'DEPT')");
+					System.out.println("Report Date : " + reportDate);
+					executeprocedure("RT_MC_TABLE5_PROCEDURE('" + reportDate + "', 'DEPT')");
 					reportlist = RT_MC_TABLE5_REPO.findBybranchcode("DEPT");
 				}
 
@@ -500,7 +489,7 @@ public class RT_MC_NavigationController {
 				md.addAttribute("reportlist", reportlist);
 				md.addAttribute("DEPARTMENTVALIDATION", "YES");
 			} else {
-				if(mgrsummary == "YES" || mgrsummary.equals("YES")) {
+				if ("YES".equals(mgrsummary)) {
 					Map<String, Object> reportData = rT_MC_TABLE_Service.getManagerViewData(formmode,reportDate,timeperiod);
 			        md.addAttribute("quarterDates", reportData.get("headerDates"));
 			        md.addAttribute("reportRows", reportData.get("reportRows"));
@@ -531,19 +520,18 @@ public class RT_MC_NavigationController {
 
 			md.addAttribute("formmode", "bankemployee");
 		} else if ("trainings".equalsIgnoreCase(formmode)) {
-			if (deptvalid == "YES" || deptvalid.equals("YES")) {
+			if ("YES".equals(deptvalid)) {
 				List<RT_MC_TABLE6_ENTITY> reportlist = RT_MC_TABLE6_REPO.findBybranchcode("DEPT");
 				if (reportlist == null || reportlist.isEmpty()) {
-					System.out.println("Report Date : " + formatDate(reportlist.get(0).getREPORT_DATE()));
-					executeprocedure(
-							"RT_MC_TABLE6_PROCEDURE('" + formatDate(reportlist.get(0).getREPORT_DATE()) + "', 'DEPT')");
+					System.out.println("Report Date : " + reportDate);
+					executeprocedure("RT_MC_TABLE6_PROCEDURE('" + reportDate + "', 'DEPT')");
 					reportlist = RT_MC_TABLE6_REPO.findBybranchcode("DEPT");
 				}
 				System.out.println("size : " + reportlist.size());
 				md.addAttribute("reportlist", reportlist);
 				md.addAttribute("DEPARTMENTVALIDATION", "YES");
 			} else {
-				if(mgrsummary == "YES" || mgrsummary.equals("YES")) {
+				if ("YES".equals(mgrsummary)) {
 					Map<String, Object> reportData = rT_MC_TABLE_Service.getManagerViewData(formmode,reportDate,timeperiod);
 			        md.addAttribute("quarterDates", reportData.get("headerDates"));
 			        md.addAttribute("reportRows", reportData.get("reportRows"));
@@ -575,14 +563,13 @@ public class RT_MC_NavigationController {
 			md.addAttribute("formmode", "trainings");
 		} else if ("additionalinformation".equalsIgnoreCase(formmode)) {
 
-			if (deptvalid == "YES" || deptvalid.equals("YES")) {
+			if ("YES".equals(deptvalid)) {
 				List<RT_MC_TABLE7_1_ENTITY> reportlist1 = RT_MC_TABLE7_1_REPO.findBybranchcode("DEPT");
 				List<RT_MC_TABLE7_2_ENTITY> reportlist2 = RT_MC_TABLE7_2_REPO.findBybranchcode("DEPT");
 
 				if (reportlist1 == null || reportlist1.isEmpty()) {
-					System.out.println("Report Date :	 " + formatDate(reportlist1.get(0).getREPORT_DATE()));
-					executeprocedure("RT_MC_TABLE7_PROCEDURE('" + formatDate(reportlist1.get(0).getREPORT_DATE())
-							+ "', 'DEPT')");
+					System.out.println("Report Date : " + reportDate);
+					executeprocedure("RT_MC_TABLE7_PROCEDURE('" + reportDate + "', 'DEPT')");
 					reportlist1 = RT_MC_TABLE7_1_REPO.findBybranchcode("DEPT");
 					reportlist2 = RT_MC_TABLE7_2_REPO.findBybranchcode("DEPT");
 				}
@@ -592,7 +579,7 @@ public class RT_MC_NavigationController {
 				md.addAttribute("DEPARTMENTVALIDATION", "YES");
 
 			} else {
-				if(mgrsummary == "YES" || mgrsummary.equals("YES")) {
+				if ("YES".equals(mgrsummary)) {
 					Map<String, Object> reportData = rT_MC_TABLE_Service.getManagerViewData(formmode,reportDate,timeperiod);
 			        md.addAttribute("quarterDates", reportData.get("headerDates"));
 			        md.addAttribute("reportRows", reportData.get("reportRows"));
@@ -625,13 +612,12 @@ public class RT_MC_NavigationController {
 			md.addAttribute("formmode", "additionalinformation");
 		} else if ("islamicbanking".equalsIgnoreCase(formmode)) {
 
-			if (deptvalid == "YES" || deptvalid.equals("YES")) {
+			if ("YES".equals(deptvalid)) {
 				List<RT_MC_TABLE8_ENTITY> reportlist = RT_MC_TABLE8_REPO.findBybranchcode("DEPT");
 
 				if (reportlist == null || reportlist.isEmpty()) {
-					System.out.println("Report Date : " + formatDate(reportlist.get(0).getREPORT_DATE()));
-					executeprocedure(
-							"RT_MC_TABLE8_PROCEDURE('" + formatDate(reportlist.get(0).getREPORT_DATE()) + "', 'DEPT')");
+					System.out.println("Report Date : " + reportDate);
+					executeprocedure("RT_MC_TABLE8_PROCEDURE('" + reportDate + "', 'DEPT')");
 					reportlist = RT_MC_TABLE8_REPO.findBybranchcode("DEPT");
 				}
 
@@ -639,7 +625,7 @@ public class RT_MC_NavigationController {
 				md.addAttribute("reportlist", reportlist);
 				md.addAttribute("DEPARTMENTVALIDATION", "YES");
 			} else {
-				if(mgrsummary == "YES" || mgrsummary.equals("YES")) {
+				if ("YES".equals(mgrsummary)) {
 					Map<String, Object> reportData = rT_MC_TABLE_Service.getManagerViewData(formmode,reportDate,timeperiod);
 			        md.addAttribute("quarterDates", reportData.get("headerDates"));
 			        md.addAttribute("reportRows", reportData.get("reportRows"));
@@ -669,13 +655,12 @@ public class RT_MC_NavigationController {
 
 			md.addAttribute("formmode", "islamicbanking");
 		} else if ("conductcultureassessment".equalsIgnoreCase(formmode)) {
-			if (deptvalid == "YES" || deptvalid.equals("YES")) {
+			if ("YES".equals(deptvalid)) {
 				List<RT_MC_TABLE9_ENTITY> reportlist = RT_MC_TABLE9_REPO.findBybranchcode("DEPT");
 
 				if (reportlist == null || reportlist.isEmpty()) {
-					System.out.println("Report Date : " + formatDate(reportlist.get(0).getREPORT_DATE()));
-					executeprocedure(
-							"RT_MC_TABLE9_PROCEDURE('" + formatDate(reportlist.get(0).getREPORT_DATE()) + "', 'DEPT')");
+					System.out.println("Report Date : " + reportDate);
+					executeprocedure("RT_MC_TABLE9_PROCEDURE('" + reportDate + "', 'DEPT')");
 					reportlist = RT_MC_TABLE9_REPO.findBybranchcode("DEPT");
 				}
 				
@@ -1526,6 +1511,9 @@ public class RT_MC_NavigationController {
 
 				System.out.println("Fast Verification Update. Rows affected: " + rowsUpdated);
 				if (rowsUpdated > 0) {
+					if (flagToSave == null || "N".equals(flagToSave)) {
+						rT_MC_DATA_RECORD_REPO.clearExecVerifyFlags(formMode, contextDate, cellName, timeperiod);
+					}
 					String changedDetails = changesJoiner.toString();
 					System.out.println("Changed Details : " + changedDetails);
 					auditService.auditMCEntitymanual(auditType, reportDateStr, rT_MC_TABLE_Service.screenName(formMode),
@@ -1976,11 +1964,12 @@ public class RT_MC_NavigationController {
 					if (isTotalCell) {
 						if ("N".equals(croFlg) || "N".equals(ccoFlg) || "N".equals(verifyFlg)) {
 							flags.put(cellName, "N");
-						} else if ("Y".equals(verifyFlg)) {
-							flags.put(cellName, "Y");
+						} else if ("MR".equals(verifyFlg)) {
+							flags.put(cellName, "MR");
 						} else if ("Y".equals(croFlg) && "Y".equals(ccoFlg)) {
 							flags.put(cellName, "Y");
-						} else if ("C".equalsIgnoreCase(modifyFlg)) {
+						} else if ("C".equalsIgnoreCase(modifyFlg) || "Y".equals(verifyFlg) || "Y".equals(croFlg)
+								|| "Y".equals(ccoFlg)) {
 							flags.put(cellName, "C");
 						}
 					} else {
@@ -2090,8 +2079,8 @@ public class RT_MC_NavigationController {
 
 		try {
 			//System.out.println("Formmode : " + formMode+" Field Nmae : "+fieldName);
-			String description = (RT_MC_Description_Repo.findTopBySectionAndElementNative(formMode, fieldName))
-					.getDescription();
+			RT_MC_Description_Entity descEntity = RT_MC_Description_Repo.findTopBySectionAndElementNative(formMode, fieldName);
+			String description = (descEntity != null) ? descEntity.getDescription() : null;
 			//System.out.println("Descripion : " + description);
 			if (description != null && !description.isEmpty()) {
 				return ResponseEntity.ok(description);
@@ -2356,18 +2345,18 @@ public class RT_MC_NavigationController {
             @RequestParam(required = false) String timePeriod) {
         List<Map<String, Object>> tableStatuses = new ArrayList<>();
 
-        addTableStatus(tableStatuses, "Bank Information", RT_MC_TABLE1_REPO.findByReportDateAndBranchCode(reportDate,timePeriod).get(0).getVERIFY_FLG());
-        addTableStatus(tableStatuses, "Bank Consumers", RT_MC_TABLE2_1_REPO.findByReportDateAndBranchCode(reportDate,timePeriod).get(0).getVERIFY_FLG()); 
-        addTableStatus(tableStatuses, "Complaints", RT_MC_TABLE3_REPO.findByReportDateAndBranchCode(reportDate,timePeriod).get(0).getVERIFY_FLG());
-        addTableStatus(tableStatuses, "Retail Products", RT_MC_TABLE4_1_REPO.findByReportDateAndBranchCode(reportDate,timePeriod).get(0).getVERIFY_FLG()); 
-        addTableStatus(tableStatuses, "Bank Employee", RT_MC_TABLE5_REPO.findByReportDateAndBranchCode(reportDate,timePeriod).get(0).getVERIFY_FLG());
-        addTableStatus(tableStatuses, "Trainings", RT_MC_TABLE6_REPO.findByReportDateAndBranchCode(reportDate,timePeriod).get(0).getVERIFY_FLG()); 
-        addTableStatus(tableStatuses, "Additional Informaion", RT_MC_TABLE7_1_REPO.findByReportDateAndBranchCode(reportDate,timePeriod).get(0).getVERIFY_FLG());
-        addTableStatus(tableStatuses, "Islamic Banking", RT_MC_TABLE8_REPO.findByReportDateAndBranchCode(reportDate,timePeriod).get(0).getVERIFY_FLG());
+        addTableStatus(tableStatuses, "Bank Information", safeFirstVerifyFlg(RT_MC_TABLE1_REPO.findByReportDateAndBranchCode(reportDate, timePeriod), RT_MC_TABLE1_ENTITY::getVERIFY_FLG));
+        addTableStatus(tableStatuses, "Bank Consumers", safeFirstVerifyFlg(RT_MC_TABLE2_1_REPO.findByReportDateAndBranchCode(reportDate, timePeriod), RT_MC_TABLE2_1_ENTITY::getVERIFY_FLG));
+        addTableStatus(tableStatuses, "Complaints", safeFirstVerifyFlg(RT_MC_TABLE3_REPO.findByReportDateAndBranchCode(reportDate, timePeriod), RT_MC_TABLE3_ENTITY::getVERIFY_FLG));
+        addTableStatus(tableStatuses, "Retail Products", safeFirstVerifyFlg(RT_MC_TABLE4_1_REPO.findByReportDateAndBranchCode(reportDate, timePeriod), RT_MC_TABLE4_1_ENTITY::getVERIFY_FLG));
+        addTableStatus(tableStatuses, "Bank Employee", safeFirstVerifyFlg(RT_MC_TABLE5_REPO.findByReportDateAndBranchCode(reportDate, timePeriod), RT_MC_TABLE5_ENTITY::getVERIFY_FLG));
+        addTableStatus(tableStatuses, "Trainings", safeFirstVerifyFlg(RT_MC_TABLE6_REPO.findByReportDateAndBranchCode(reportDate, timePeriod), RT_MC_TABLE6_ENTITY::getVERIFY_FLG));
+        addTableStatus(tableStatuses, "Additional Informaion", safeFirstVerifyFlg(RT_MC_TABLE7_1_REPO.findByReportDateAndBranchCode(reportDate, timePeriod), RT_MC_TABLE7_1_ENTITY::getVERIFY_FLG));
+        addTableStatus(tableStatuses, "Islamic Banking", safeFirstVerifyFlg(RT_MC_TABLE8_REPO.findByReportDateAndBranchCode(reportDate, timePeriod), RT_MC_TABLE8_ENTITY::getVERIFY_FLG));
 
         System.out.println("Timeperiod : "+timePeriod);
-        if (timePeriod=="YEARLY" || "YEARLY".equals(timePeriod)) {
-            addTableStatus(tableStatuses, "Conduct Cultureassessment", RT_MC_TABLE9_REPO.findByReportDateAndBranchCode(reportDate,timePeriod).get(0).getVERIFY_FLG());
+        if ("YEARLY".equals(timePeriod)) {
+            addTableStatus(tableStatuses, "Conduct Cultureassessment", safeFirstVerifyFlg(RT_MC_TABLE9_REPO.findByReportDateAndBranchCode(reportDate, timePeriod), RT_MC_TABLE9_ENTITY::getVERIFY_FLG));
         }
         String savedRemarks = RT_MC_TABLE1_REPO.findSignOffRemarks(reportDate,timePeriod);
         if (savedRemarks == null) {
@@ -2379,6 +2368,13 @@ public class RT_MC_NavigationController {
         responseData.put("remarks", savedRemarks);
         
         return ResponseEntity.ok(responseData); 
+    }
+
+    private <T> String safeFirstVerifyFlg(List<T> rows, java.util.function.Function<T, String> extractor) {
+        if (rows == null || rows.isEmpty() || rows.get(0) == null) {
+            return null;
+        }
+        return extractor.apply(rows.get(0));
     }
 
     private void addTableStatus(List<Map<String, Object>> list, String tableName, String flag) {
@@ -3457,6 +3453,214 @@ public class RT_MC_NavigationController {
 			} catch (Exception e) {
 				logger.warn("Error fetching mapped values for {}: {}", formMode, e.getMessage());
 				return ResponseEntity.ok(Collections.emptyMap());
+			}
+		}
+
+		private boolean hasMappingAdminAccess(HttpServletRequest req) {
+			if (req == null || req.getSession(false) == null) {
+				return false;
+			}
+			Object roleObj = req.getSession(false).getAttribute("ROLEID");
+			if (roleObj == null) {
+				return false;
+			}
+			String role = roleObj.toString().trim().toUpperCase();
+			return "ADM-M".equals(role) || "ADM-C".equals(role) || "MGR".equals(role) || "SUP-ADM".equals(role);
+		}
+
+		private String getSessionUserId(HttpServletRequest req) {
+			if (req == null || req.getSession(false) == null) {
+				return "SYSTEM";
+			}
+			Object u = req.getSession(false).getAttribute("USERID");
+			return (u != null && !u.toString().trim().isEmpty()) ? u.toString().trim() : "SYSTEM";
+		}
+
+		@GetMapping("/McMappingStudio")
+		public String mcMappingStudioPage(
+				@RequestParam(value = "returnFormMode", required = false) String returnFormMode,
+				@RequestParam(value = "targetFormMode", required = false) String targetFormMode,
+				@RequestParam(value = "targetCell", required = false) String targetCell,
+				@RequestParam(value = "reportDate", required = false) String reportDate,
+				@RequestParam(value = "timeperiod", required = false) String timeperiod,
+				Model md, HttpServletRequest req) {
+
+			if (!hasMappingAdminAccess(req)) {
+				return "redirect:/MenuLanding";
+			}
+
+			if (reportDate == null || reportDate.trim().isEmpty()) {
+				Map<String, Object> latest = RT_MC_TABLE1_REPO.findLatestReportDateAndTimeperiod();
+				if (latest != null && !latest.isEmpty()) {
+					reportDate = (String) latest.get("REPORT_DATE_STRING");
+					if (timeperiod == null || timeperiod.trim().isEmpty()) {
+						timeperiod = (String) latest.get("BRANCH_CODE");
+					}
+				}
+			}
+			if (reportDate == null || reportDate.trim().isEmpty()) {
+				reportDate = "31-03-2026";
+			}
+			if (timeperiod == null || timeperiod.trim().isEmpty()) {
+				timeperiod = "QUARTERLY";
+			}
+
+			String cleanReturnMode = (returnFormMode != null && !returnFormMode.trim().isEmpty())
+					? returnFormMode.trim().toLowerCase()
+					: "bankinformation";
+			String cleanTargetMode = (targetFormMode != null && !targetFormMode.trim().isEmpty())
+					? targetFormMode.trim().toLowerCase()
+					: cleanReturnMode;
+
+			md.addAttribute("formModes", mcMappingEngineService.getFormModeLabels());
+			md.addAttribute("returnFormMode", cleanReturnMode);
+			md.addAttribute("targetFormMode", cleanTargetMode);
+			md.addAttribute("targetCell", targetCell != null ? targetCell.trim().toUpperCase() : "");
+			md.addAttribute("REPORT_DATE", reportDate.trim());
+			md.addAttribute("timeperiod", timeperiod.trim().toUpperCase());
+			md.addAttribute("ROLEID", req.getSession().getAttribute("ROLEID"));
+			md.addAttribute("DEPARTMENT", req.getSession().getAttribute("DEPARTMENT"));
+			return "McMappingStudio";
+		}
+
+		@GetMapping("/api/mc-mappings/rules")
+		@ResponseBody
+		public ResponseEntity<?> listMappingRules(HttpServletRequest req) {
+			if (!hasMappingAdminAccess(req)) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("error", "Access denied"));
+			}
+			return ResponseEntity.ok(mcMappingEngineService.listAllRulesEnriched());
+		}
+
+		@GetMapping("/api/mc-mappings/catalog")
+		@ResponseBody
+		public ResponseEntity<?> getMappingFieldCatalog(
+				@RequestParam("formMode") String formMode,
+				HttpServletRequest req) {
+			if (!hasMappingAdminAccess(req)) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("error", "Access denied"));
+			}
+			return ResponseEntity.ok(mcMappingEngineService.getFieldCatalog(formMode));
+		}
+
+		@GetMapping("/api/mc-mappings/target-info")
+		@ResponseBody
+		public ResponseEntity<?> getMappingTargetInfo(
+				@RequestParam("formMode") String formMode,
+				@RequestParam("cellName") String cellName,
+				@RequestParam(value = "excludeRuleId", required = false) String excludeRuleId,
+				HttpServletRequest req) {
+			if (!hasMappingAdminAccess(req)) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("error", "Access denied"));
+			}
+			return ResponseEntity.ok(mcMappingEngineService.getTargetCellInfo(formMode, cellName, excludeRuleId));
+		}
+
+		@PostMapping("/api/mc-mappings/dry-run")
+		@ResponseBody
+		public ResponseEntity<?> dryRunMappingRule(@RequestBody Map<String, Object> payload, HttpServletRequest req) {
+			if (!hasMappingAdminAccess(req)) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("error", "Access denied"));
+			}
+			try {
+				String ruleId = payload.get("ruleId") != null ? String.valueOf(payload.get("ruleId")) : null;
+				String targetFormMode = payload.get("targetFormMode") != null ? String.valueOf(payload.get("targetFormMode")) : "";
+				String targetCell = payload.get("targetCell") != null ? String.valueOf(payload.get("targetCell")) : "";
+				String formulaExpr = payload.get("formulaExpr") != null ? String.valueOf(payload.get("formulaExpr")) : "";
+				Integer roundScale = payload.get("roundScale") != null
+						? Integer.valueOf(String.valueOf(payload.get("roundScale")))
+						: 2;
+				String reportDateStr = payload.get("reportDate") != null ? String.valueOf(payload.get("reportDate")) : "";
+				String timeperiod = payload.get("timeperiod") != null ? String.valueOf(payload.get("timeperiod")) : "QUARTERLY";
+				Date reportDate = (reportDateStr != null && !reportDateStr.trim().isEmpty())
+						? new SimpleDateFormat("dd-MM-yyyy").parse(reportDateStr.trim())
+						: null;
+
+				return ResponseEntity.ok(mcMappingEngineService.dryRunFormula(ruleId, targetFormMode, targetCell,
+						formulaExpr, roundScale, reportDate, timeperiod));
+			} catch (Exception e) {
+				return ResponseEntity.badRequest().body(Collections.singletonMap("error", e.getMessage()));
+			}
+		}
+
+		@PostMapping("/api/mc-mappings/rules")
+		@ResponseBody
+		public ResponseEntity<?> saveMappingRule(@RequestBody Map<String, Object> payload, HttpServletRequest req) {
+			if (!hasMappingAdminAccess(req)) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("error", "Access denied"));
+			}
+			try {
+				return ResponseEntity.ok(mcMappingEngineService.saveRule(payload, getSessionUserId(req)));
+			} catch (IllegalArgumentException e) {
+				return ResponseEntity.badRequest().body(Collections.singletonMap("error", e.getMessage()));
+			} catch (Exception e) {
+				logger.error("Error saving mapping rule", e);
+				return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+						.body(Collections.singletonMap("error", "Failed to save rule: " + e.getMessage()));
+			}
+		}
+
+		@PostMapping("/api/mc-mappings/rules/{ruleId}/toggle")
+		@ResponseBody
+		public ResponseEntity<?> toggleMappingRule(
+				@PathVariable("ruleId") String ruleId,
+				@RequestBody Map<String, Object> payload,
+				HttpServletRequest req) {
+			if (!hasMappingAdminAccess(req)) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("error", "Access denied"));
+			}
+			try {
+				String activeFlg = payload.get("activeFlg") != null ? String.valueOf(payload.get("activeFlg")) : "N";
+				return ResponseEntity.ok(mcMappingEngineService.toggleRule(ruleId, activeFlg, getSessionUserId(req)));
+			} catch (IllegalArgumentException e) {
+				return ResponseEntity.badRequest().body(Collections.singletonMap("error", e.getMessage()));
+			} catch (Exception e) {
+				logger.error("Error toggling mapping rule {}", ruleId, e);
+				return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+						.body(Collections.singletonMap("error", "Failed to update rule status: " + e.getMessage()));
+			}
+		}
+
+		@DeleteMapping("/api/mc-mappings/rules/{ruleId}")
+		@ResponseBody
+		public ResponseEntity<?> deleteMappingRule(@PathVariable("ruleId") String ruleId, HttpServletRequest req) {
+			if (!hasMappingAdminAccess(req)) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("error", "Access denied"));
+			}
+			try {
+				return ResponseEntity.ok(mcMappingEngineService.deleteRule(ruleId, getSessionUserId(req)));
+			} catch (IllegalStateException e) {
+				return ResponseEntity.status(HttpStatus.CONFLICT).body(Collections.singletonMap("error", e.getMessage()));
+			} catch (IllegalArgumentException e) {
+				return ResponseEntity.badRequest().body(Collections.singletonMap("error", e.getMessage()));
+			} catch (Exception e) {
+				logger.error("Error deleting mapping rule {}", ruleId, e);
+				return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+						.body(Collections.singletonMap("error", "Failed to delete rule: " + e.getMessage()));
+			}
+		}
+
+		@PostMapping("/api/mc-mappings/rules/{ruleId}/apply")
+		@ResponseBody
+		public ResponseEntity<?> applyMappingRuleForPeriod(
+				@PathVariable("ruleId") String ruleId,
+				@RequestBody Map<String, Object> payload,
+				HttpServletRequest req) {
+			if (!hasMappingAdminAccess(req)) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("error", "Access denied"));
+			}
+			try {
+				String reportDateStr = payload.get("reportDate") != null ? String.valueOf(payload.get("reportDate")) : "";
+				String timeperiod = payload.get("timeperiod") != null ? String.valueOf(payload.get("timeperiod")) : "QUARTERLY";
+				Date reportDate = new SimpleDateFormat("dd-MM-yyyy").parse(reportDateStr.trim());
+				return ResponseEntity.ok(mcMappingEngineService.applyRuleForPeriod(ruleId, reportDate, timeperiod,
+						getSessionUserId(req)));
+			} catch (IllegalArgumentException e) {
+				return ResponseEntity.badRequest().body(Collections.singletonMap("error", e.getMessage()));
+			} catch (Exception e) {
+				logger.error("Error applying mapping rule {}", ruleId, e);
+				return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+						.body(Collections.singletonMap("error", "Failed to apply rule: " + e.getMessage()));
 			}
 		}
 }

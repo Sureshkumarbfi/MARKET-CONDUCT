@@ -35,6 +35,11 @@ public interface RT_MC_DATA_RECORD_REPO extends JpaRepository<RT_MC_DATA_RECORD_
 			@Param("timeperiod") String timeperiod, @Param("checkerJustification") String checkerJustification);
 
 	@Modifying
+	@Query("UPDATE RT_MC_DATA_RECORD_ENTITY r SET r.croVerifyFlg = null, r.ccoVerifyFlg = null WHERE r.formMode = :formMode AND r.reportDate = :reportDate AND r.cellName = :cellName AND r.timeperiod = :timeperiod")
+	int clearExecVerifyFlags(@Param("formMode") String formMode, @Param("reportDate") Date reportDate,
+			@Param("cellName") String cellName, @Param("timeperiod") String timeperiod);
+
+	@Modifying
 	@Query("UPDATE RT_MC_DATA_RECORD_ENTITY r SET r.verifyFlg = :verifyFlg WHERE r.formMode = :formMode AND r.reportDate = :reportDate AND r.cellName = :cellName AND r.timeperiod = :timeperiod")
 	int updateVerifyFlgwithoutremarks(@Param("verifyFlg") String verifyFlg, @Param("formMode") String formMode,
 			@Param("reportDate") Date reportDate, @Param("cellName") String cellName,

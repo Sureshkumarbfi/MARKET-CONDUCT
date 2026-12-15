@@ -2482,6 +2482,10 @@
 				</div>
 				<div class="form-group mb-0" th:if="${SPECIALALLOCATION=='YES'}">
 					<button type="button" class="role-btn" onclick="navigateTodatapage()">Back to Report</button>
+					<button type="button" class="role-btn" id="openMappingStudioBtn" onclick="navigateToMappingStudio()"
+						style="margin-right: 8px;">
+						<i class="fa fa-calculator"></i> Formula Mappings
+					</button>
 				</div>
 				<!-- 				<div class="form-group mb-0" th:if="${DEPARTMENTVALIDATION != 'YES' and mgrsummary =='YES' and (ROLEID == 'MGR' or ROLEID == 'SUP-ADM')}">
 					<button class="role-btn" onclick="navigateTodatamgrsumpage()">M/C  View
@@ -17782,6 +17786,18 @@
 			const tabId = params.get('formmode') || 'bankinformation';
 			navigateToTabSpecial(tabId);
 		}
+		function navigateToMappingStudio(targetCell) {
+			const contextReportDate = /*[[${REPORT_DATE}]]*/ '';
+			const timeperiod = /*[[${timeperiod}]]*/ '';
+			const params = new URLSearchParams(window.location.search);
+			const tabId = params.get('formmode') || 'bankinformation';
+			document.getElementById("bob-loader").setAttribute("aria-hidden", "false");
+			let url = `./McMappingStudio?returnFormMode=${encodeURIComponent(tabId)}&targetFormMode=${encodeURIComponent(tabId)}&reportDate=${encodeURIComponent(contextReportDate)}&timeperiod=${encodeURIComponent(timeperiod)}`;
+			if (targetCell) {
+				url += `&targetCell=${encodeURIComponent(targetCell)}`;
+			}
+			window.location.href = url;
+		}
 
 		function handleClick(tabId) {
 			// Remove active class from all buttons
@@ -17864,6 +17880,24 @@
 			const specialAllocFlag = /*[[${SPECIALALLOCATION}]]*/ 'NO';
 			const DB_CALC_OPERATIONS = /*[[${funcList}]]*/['SUM', 'MAX', 'AVG', 'MIN'];
 			const SPECIAL_ALLOC_LIST = /*[[${specialAllocList}]]*/[];
+			const MC_MAPPED_TARGETS_LIST = /*[[${mcMappedTargets}]]*/[];
+			window.MC_MAPPED_TARGETS_SET = new Set(
+				(Array.isArray(MC_MAPPED_TARGETS_LIST) ? MC_MAPPED_TARGETS_LIST : [])
+					.map(x => String(x || '').trim().toUpperCase())
+					.filter(Boolean)
+			);
+			window.isCellMappedTarget = function (cellOrName) {
+				if (!cellOrName || !window.MC_MAPPED_TARGETS_SET || window.MC_MAPPED_TARGETS_SET.size === 0) return false;
+				if (typeof cellOrName === 'string') {
+					return window.MC_MAPPED_TARGETS_SET.has(cellOrName.trim().toUpperCase());
+				}
+				const keys = [
+					cellOrName.getAttribute ? cellOrName.getAttribute('data-cellname') : null,
+					cellOrName.name,
+					cellOrName.id
+				].filter(Boolean);
+				return keys.some(k => window.MC_MAPPED_TARGETS_SET.has(String(k).trim().toUpperCase()));
+			};
 
 			window.MC_DEPT_VALIDATION_MODE = (dataType && dataType.trim().toUpperCase() === 'YES');
 			window.MC_SPECIAL_ALLOC_MODE = (specialAllocFlag && specialAllocFlag.trim().toUpperCase() === 'YES');
@@ -18047,6 +18081,14 @@
 						input.classList.add('backend-input');
 						input.dataset.transformed = "true";
 						wrapper.appendChild(input);
+
+						if (window.isCellMappedTarget && window.isCellMappedTarget(cellIdentifier)) {
+							const mapTag = document.createElement('div');
+							mapTag.style.cssText = 'margin-top:3px;font-size:10px;font-weight:700;color:#b45309;background:#fff7ed;border:1px solid #fdba74;border-radius:10px;padding:1px 7px;display:inline-block;';
+							mapTag.innerHTML = '<i class="fa fa-calculator"></i> Mapped Rule (DB Export)';
+							mapTag.title = 'This cell is automatically populated by an active rule in Formula Mapping Studio (Option A).';
+							wrapper.appendChild(mapTag);
+						}
 					});
 
 					const rows = document.getElementById('usertable').querySelectorAll('tr');
@@ -19971,6 +20013,10 @@
 				const DB_CALC_OPERATIONS = /*[[${funcList}]]*/['SUM', 'MAX', 'AVG', 'MIN'];
 				const CALC_OPERATIONS = (DB_CALC_OPERATIONS && DB_CALC_OPERATIONS.length > 0) ? DB_CALC_OPERATIONS : ['SUM', 'MAX', 'AVG', 'MIN'];
 
+				const isCellMappedRule = (cellOrName) => {
+					return window.isCellMappedTarget ? window.isCellMappedTarget(cellOrName) : false;
+				};
+
 				const getCellConfiguredOperation = (cellOrName) => {
 					if (!cellOrName) return null;
 					const keysToTest = (typeof cellOrName === 'string')
@@ -20042,10 +20088,11 @@
 					 */
 
 					/*
-					 * If the total cell is allocated to any department, it is treated as a normal non-calculated cell.
-					 * Auto-calculation is skipped to preserve manual user inputs.
+					 * If the total cell is allocated to any department or governed by a Mapping Rule, it is treated as a non-vertical cell.
+					 * Auto-calculation is skipped to preserve manual/mapped values.
 					 */
-					if (totalInput.dataset.deptAllocated === "true" || isCellAllocatedToDepartment(totalInput) || isCellNameAllocatedToDepartment(totalCellName)) {
+					if (isCellMappedRule(totalCellName) || totalInput.dataset.mappedRule === "true"
+							|| totalInput.dataset.deptAllocated === "true" || isCellAllocatedToDepartment(totalInput) || isCellNameAllocatedToDepartment(totalCellName)) {
 						return;
 					}
 
@@ -20144,10 +20191,11 @@
 					if (!totalCellName) return;
 
 					/*
-					 * If the total cell is allocated to any department, it is treated as a normal non-calculated cell.
-					 * Auto-syncing from child rows is skipped to avoid overwriting department maker/checker entries.
+					 * If the total cell is allocated to any department or governed by a Mapping Rule, it is treated as non-vertical-calculated.
+					 * Auto-syncing from child rows is skipped to avoid overwriting department/mapped entries.
 					 */
-					if (totalInput.dataset.deptAllocated === "true" || isCellAllocatedToDepartment(totalInput) || isCellNameAllocatedToDepartment(totalCellName)) {
+					if (isCellMappedRule(totalCellName) || totalInput.dataset.mappedRule === "true"
+							|| totalInput.dataset.deptAllocated === "true" || isCellAllocatedToDepartment(totalInput) || isCellNameAllocatedToDepartment(totalCellName)) {
 						return;
 					}
 
@@ -20216,6 +20264,29 @@
 						.then(r => r.ok ? r.json() : {})
 						.then(mapped => {
 							if (!mapped || typeof mapped !== 'object') return;
+							const applyMappedPendingStyle = (el) => {
+								if (!el) return;
+								const isTot = el.dataset && el.dataset.isTotalCell === "true";
+								el.title = isTot ? "Pending CRO/CCO Verification" : "Pending Verification";
+								el.style.color = '#212529';
+								const wrap = el.closest ? el.closest('.dynamic-input-wrapper') : null;
+								const icn = wrap ? wrap.querySelector('.dynamic-edit-icon') : null;
+								if (wrap) {
+									wrap.style.backgroundColor = '#ffc107';
+									wrap.style.border = '1px solid #ffc107';
+									wrap.style.borderRadius = '4px';
+									el.style.backgroundColor = 'transparent';
+									el.style.border = 'none';
+									el.style.outline = 'none';
+								} else {
+									el.style.backgroundColor = '#ffc107';
+									el.style.border = '1px solid #ffc107';
+								}
+								if (icn) {
+									icn.style.color = '#212529';
+									icn.style.opacity = '1';
+								}
+							};
 							Object.keys(mapped).forEach(cellKey => {
 								const newVal = mapped[cellKey];
 								if (newVal === undefined || newVal === null) return;
@@ -20226,6 +20297,7 @@
 									} else {
 										regEl.innerText = newVal;
 									}
+									applyMappedPendingStyle(regEl);
 								}
 								const mgrEl = document.querySelector(`#mgrReportTable .manager-verify-cell[name="${cellKey}"], #mgrReportTable .manager-verify-cell[id="${cellKey}"], #mgrReportTable .manager-verify-cell[data-cellname="${cellKey}"], #mgrReportTable .manager-verify-cell[data-cellname="${cellKey.toLowerCase()}"]`);
 								if (mgrEl) {
@@ -20234,6 +20306,7 @@
 									} else {
 										mgrEl.innerText = newVal;
 									}
+									applyMappedPendingStyle(mgrEl);
 								}
 							});
 						})
@@ -20281,16 +20354,18 @@
 								if (r === rows.length - 1 && childInputsInCol.length > 0) {
 									const totalCellName = (inp.getAttribute('data-cellname') || inp.name || inp.id || '').toUpperCase();
 									const isAllocated = isCellAllocatedToDepartment(inp) || isCellNameAllocatedToDepartment(totalCellName);
+									const isMapped = isCellMappedRule(totalCellName);
 
 									inp.dataset.isTotalCell = "true";
-									inp.dataset.autoTotal = isAllocated ? "false" : "true";
+									inp.dataset.mappedRule = isMapped ? "true" : "false";
+									inp.dataset.autoTotal = (!isAllocated && !isMapped) ? "true" : "false";
 									inp.dataset.deptAllocated = isAllocated ? "true" : "false";
 
 									if (childInputsInCol.length > 0 && !processedTotals.has(inp)) {
 										processedTotals.add(inp);
 										inp._childInputs = [...childInputsInCol];
 
-										if (!isAllocated) {
+										if (!isAllocated && !isMapped) {
 											inp._childInputs.forEach(child => {
 												child._totalInputs = child._totalInputs || [];
 												if (!child._totalInputs.includes(inp)) {
@@ -20327,6 +20402,9 @@
 									if (counterpart.dataset.deptAllocated === "true") {
 										mgrInp.dataset.deptAllocated = "true";
 									}
+									if (counterpart.dataset.mappedRule === "true" || isCellMappedRule(cellIdentifier)) {
+										mgrInp.dataset.mappedRule = "true";
+									}
 									mgrInp._childInputs = counterpart._childInputs;
 								}
 							}
@@ -20341,6 +20419,7 @@
 							if (!cellName.includes('BANK') && !cellName.includes('PRODUCT')) {
 								inp.dataset.isTotalCell = "true";
 								inp.dataset.autoTotal = "false";
+								inp.dataset.mappedRule = isCellMappedRule(cellName) ? "true" : "false";
 								inp.dataset.deptAllocated = isCellAllocatedToDepartment(inp) ? "true" : "false";
 							}
 						});
@@ -20362,20 +20441,22 @@
 					});
 
 					const isTotalCell = input.dataset.isTotalCell === "true";
+					const isMappedRule = input.dataset.mappedRule === "true" || isCellMappedRule(fieldName);
+					const isNaCellOnTotal = isTotalCell && isCellConfiguredNA(input) && !isAutoTotal;
 					const isUserAllowedDept = isAllowed(ptReportData1, fieldName) || isAllowed(ptReportData2, fieldName);
 					const canAccessViaChild = !isAllocatedTotal && isAutoTotal && hasAuthorizedChild;
-					const isAuthorized = isManager || (isTotalCell && (isCRO || isCCO)) || isUserAllowedDept || canAccessViaChild;
+					const isAuthorized = isManager || (!isNaCellOnTotal && isTotalCell && (isCRO || isCCO)) || isUserAllowedDept || canAccessViaChild;
 
 					if (isAuthorized) {
-						if (isAutoTotal) {
+						if (isAutoTotal || isMappedRule) {
 							input.style.fontWeight = '700';
 							if (!isCRO && !isCCO && !isChecker && !isManager) {
-								input.style.backgroundColor = '#ffffff';
-								input.style.border = '1px solid #ced4da';
+								input.style.backgroundColor = isMappedRule ? '#fff8f1' : '#ffffff';
+								input.style.border = isMappedRule ? '1px solid #fdba74' : '1px solid #ced4da';
 								input.style.borderRadius = '4px';
 								input.style.color = '#212529';
 								input.style.cursor = 'default';
-								input.title = '';
+								input.title = isMappedRule ? 'System Auto-Mapped Formula Cell' : '';
 								return;
 							}
 						}
@@ -21181,6 +21262,7 @@
 
 										const isCurrentTotalCell = input.dataset.isTotalCell === "true";
 										const isCurrentAutoTotal = input.dataset.autoTotal === "true";
+										const isCurrentMappedRule = input.dataset.mappedRule === "true" || isCellMappedRule(cellName);
 
 										let execRemarksContainer = document.getElementById('exec-remarks-container');
 										if (!execRemarksContainer) {
@@ -21212,7 +21294,7 @@
 											}
 										}
 
-										if (isCurrentAutoTotal || (isCurrentTotalCell && (isCRO || isCCO))) {
+										if (isCurrentAutoTotal || isCurrentMappedRule || (isCurrentTotalCell && (isCRO || isCCO))) {
 											document.getElementById('modal-input-val').readOnly = true;
 											if (document.getElementById('modal-justification-val')) document.getElementById('modal-justification-val').readOnly = true;
 											if (document.getElementById('modal-source-val')) document.getElementById('modal-source-val').readOnly = true;
@@ -21222,7 +21304,7 @@
 											if (document.getElementById('modal-proceed-btn')) document.getElementById('modal-proceed-btn').style.display = 'none';
 										}
 
-										if (isCurrentAutoTotal && isChecker) {
+										if ((isCurrentAutoTotal || isCurrentMappedRule) && isChecker) {
 											if (document.getElementById('modal-verify-btn')) document.getElementById('modal-verify-btn').style.display = 'none';
 											if (document.getElementById('modal-revert-btn')) document.getElementById('modal-revert-btn').style.display = 'none';
 											if (document.getElementById('modal-revoke-btn')) document.getElementById('modal-revoke-btn').style.display = 'none';
@@ -21230,8 +21312,11 @@
 											const defaultStatusMsg = document.getElementById('checker-status-msg');
 											if (defaultStatusMsg) {
 												defaultStatusMsg.style.display = 'inline-block';
-												if (defaultStatusMsg.tagName === 'INPUT') defaultStatusMsg.value = 'Auto-calculated. Verify above rows instead.';
-												else defaultStatusMsg.innerText = 'Auto-calculated. Verify the rows instead.';
+												const msg = isCurrentMappedRule
+													? 'Auto-mapped via Formula Studio. Verified by CRO/CCO.'
+													: 'Auto-calculated. Verify the rows instead.';
+												if (defaultStatusMsg.tagName === 'INPUT') defaultStatusMsg.value = msg;
+												else defaultStatusMsg.innerText = msg;
 												defaultStatusMsg.style.color = '#6c757d';
 											}
 										}
@@ -21290,6 +21375,9 @@
 													} else {
 														readyForExec = false;
 													}
+												} else if (isCurrentMappedRule) {
+													const rawDisp = (currentEditingInput.value !== undefined ? currentEditingInput.value : currentEditingInput.innerText || '').trim();
+													if (!cur && rawDisp === '') readyForExec = false;
 												} else {
 													if (!cur || cur.verifyFlg !== 'Y') readyForExec = false;
 												}
@@ -21949,8 +22037,9 @@
 											calculateColumnTotal(totInp);
 											syncAutoTotalToBackend(totInp, actionType, modifyFlagVal);
 										});
+									} else {
+										refreshSameTableMappedValues();
 									}
-									refreshSameTableMappedValues();
 
 								} else {
 									window.location.reload();
@@ -22030,6 +22119,7 @@
 							return res.text();
 						})
 						.then(() => {
+							const childPromises = [];
 							if (execAction === 'N' && childInputs.length > 0) {
 								childInputs.forEach(ci => {
 									const cfd = new FormData();
@@ -22048,9 +22138,12 @@
 									cfd.append("modifyFlg", "C");
 									cfd.append("remarks", `Reverted by ${execRole}: ${execRemarks}`);
 									cfd.append("timeperiod", timeperiod);
-									fetch('./savedatarecord', { method: 'POST', body: cfd });
+									childPromises.push(fetch('./savedatarecord', { method: 'POST', body: cfd }));
 								});
 							}
+							return Promise.all(childPromises);
+						})
+						.then(() => {
 
 							const paintCell = (inpEl, bgColor, borderColor, textColor, titleTxt) => {
 								if (!inpEl) return;
@@ -22430,6 +22523,7 @@
 
 						// 2. Map each original column index to its columnKey from the body cells
 						const colKeyByIndex = {};
+						const lastCellByIndex = {};
 						const bodyRows = Array.from(tbody.querySelectorAll('tr'));
 						bodyRows.forEach(tr => {
 							const cells = Array.from(tr.children);
@@ -22441,8 +22535,11 @@
 								const m = raw.match(/^(R\d+)_(.+)$/);
 								if (m) {
 									if (!detectedRowKey) detectedRowKey = m[1];
-									if (inp.classList.contains('input-and-select') && !colKeyByIndex[idx]) {
-										colKeyByIndex[idx] = m[2];
+									if (inp.classList.contains('input-and-select')) {
+										if (!colKeyByIndex[idx]) {
+											colKeyByIndex[idx] = m[2];
+										}
+										lastCellByIndex[idx] = raw;
 									}
 								}
 							});
@@ -22486,6 +22583,27 @@
 								openColumnPopupEditor(colKey, headerText, btn);
 							});
 							th.appendChild(btn);
+
+							const mapCellName = lastCellByIndex[origIdxStr] || colKey;
+							const isMappedCol = window.isCellMappedTarget && window.isCellMappedTarget(mapCellName);
+							const mapBtn = document.createElement('button');
+							mapBtn.type = 'button';
+							mapBtn.className = 'btn btn-xs mt-1 special-col-map-btn';
+							mapBtn.style.cssText = isMappedCol
+								? 'display: block; margin: 4px auto 0 auto; font-size: 10.5px; padding: 1px 8px; border-radius: 12px; border: 1px solid #d95f02; background: #FF7B00; color: #ffffff; font-weight: 700; cursor: pointer;'
+								: 'display: block; margin: 4px auto 0 auto; font-size: 10.5px; padding: 1px 8px; border-radius: 12px; border: 1px solid #FF7B00; background: #fff8f1; color: #c25100; font-weight: 600; cursor: pointer;';
+							mapBtn.innerHTML = isMappedCol
+								? '<i class="fa fa-calculator"></i> Formula Mapped'
+								: '<i class="fa fa-calculator"></i> Formula Map';
+							mapBtn.title = isMappedCol
+								? 'Active DB Mapping Rule exists for ' + mapCellName + ' (Click to edit in Mapping Studio)'
+								: 'Open Cross-Table Formula Mapping Studio for ' + mapCellName;
+							mapBtn.addEventListener('click', function (e) {
+								e.preventDefault();
+								e.stopPropagation();
+								navigateToMappingStudio(mapCellName);
+							});
+							th.appendChild(mapBtn);
 						});
 						// Special Allocation screen only: less padding and a slightly smaller header font (12px), so the header is not too tall.
 						theadRows.forEach(function (tr) {
@@ -22685,12 +22803,6 @@
 				});
 			}
 
-			if (naBtn && valueInput) {
-				naBtn.addEventListener('click', function () {
-					valueInput.value = "Not Applicable";
-				});
-			}
-
 			if (deptValidation !== 'YES' && !window.MC_SPECIAL_ALLOC_MODE) {
 
 				let ptReportData1 = /*[[${deptreportlist}]]*/ null;
@@ -22788,22 +22900,36 @@
 							} else if (isNA) {
 								input.title = "Not Applicable - Treated as Verified";
 								applyStyle('#6c757d', '#5a6268', '#ffffff');
-							} else if (input.dataset.autoTotal === "true" && input._childInputs && input._childInputs.length > 0) {
-								const kidHasValue = input._childInputs.some(ci => ((ci.value !== undefined ? ci.value : ci.innerText) || '').trim() !== '');
+							} else if (input.dataset.isTotalCell === "true") {
 								const croF = readFlag(cellName + '#CRO');
 								const ccoF = readFlag(cellName + '#CCO');
-								if (!kidHasValue) {
-									input.title = "";
-									applyStyle('#ffffff', '#ced4da', '#495057');
-								} else if (croF === 'N' || ccoF === 'N') {
-									input.title = "Reverted by CRO/CCO";
+								if (input.dataset.autoTotal === "true" && input._childInputs && input._childInputs.length > 0) {
+									const kidHasValue = input._childInputs.some(ci => ((ci.value !== undefined ? ci.value : ci.innerText) || '').trim() !== '');
+									if (!kidHasValue && !croF && !ccoF && !flag) {
+										input.title = "";
+										applyStyle('#ffffff', '#ced4da', '#495057');
+									} else if (croF === 'N' || ccoF === 'N' || flag === 'N') {
+										input.title = "Reverted by CRO/CCO";
+										applyStyle('#d9534f', '#d43f3a', '#ffffff');
+									} else if (croF === 'Y' && ccoF === 'Y') {
+										input.title = "Verified by CRO & CCO";
+										applyStyle('#5cb85c', '#4cae4c', '#ffffff');
+									} else {
+										input.title = "Pending CRO/CCO Verification";
+										applyStyle('#ffc107', '#ffc107', '#212529');
+									}
+								} else if (croF === 'N' || ccoF === 'N' || flag === 'N') {
+									input.title = flag === 'N' && !croF && !ccoF ? "Reverted by Checker" : "Reverted by CRO/CCO";
 									applyStyle('#d9534f', '#d43f3a', '#ffffff');
 								} else if (croF === 'Y' && ccoF === 'Y') {
 									input.title = "Verified by CRO & CCO";
 									applyStyle('#5cb85c', '#4cae4c', '#ffffff');
-								} else {
+								} else if (croF === 'Y' || ccoF === 'Y' || flag === 'Y' || flag === 'C') {
 									input.title = "Pending CRO/CCO Verification";
 									applyStyle('#ffc107', '#ffc107', '#212529');
+								} else {
+									input.style.color = '#495057';
+									applyStyle('#ffffff', '#ced4da', '#495057');
 								}
 							} else if (flag === 'Y') {
 								input.title = "Verified by Checker";
@@ -22811,9 +22937,6 @@
 							} else if (flag === 'N') {
 								input.title = "Reverted by Checker";
 								applyStyle('#d9534f', '#d43f3a', '#ffffff');
-							} else if (flag === 'C') {
-								input.title = "Sent to Checker";
-								applyStyle('#ffc107', '#ffc107', '#212529');
 							} else if (flag === 'C') {
 								input.title = "Sent to Checker";
 								applyStyle('#ffc107', '#ffc107', '#212529');
@@ -22838,8 +22961,10 @@
 						validationInputs.forEach(input => {
 							const cellName = input.getAttribute('data-cellname') || input.name || input.id;
 							const isNA = isCellNotApplicable(input);
+							const isEmptyAutoTotal = input.dataset.autoTotal === "true" && input._childInputs && input._childInputs.length > 0
+								&& !input._childInputs.some(ci => ((ci.value !== undefined ? ci.value : ci.innerText) || '').trim() !== '');
 
-							if (!isNA) {
+							if (!isNA && !isEmptyAutoTotal) {
 								const flag = readFlag(cellName);
 
 								if (flag !== 'Y' && flag !== 'MR') {

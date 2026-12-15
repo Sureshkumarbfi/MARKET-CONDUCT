@@ -11,4 +11,9 @@ public interface RT_MC_MAPPING_RULES_REPO extends JpaRepository<RT_MC_MAPPING_RU
 
 	List<RT_MC_MAPPING_RULES_ENTITY> findByTargetFormModeAndActiveFlgOrderByExecOrderAsc(String targetFormMode,
 			String activeFlg);
+
+	List<RT_MC_MAPPING_RULES_ENTITY> findAllByOrderByExecOrderAscRuleIdAsc();
+
+	List<RT_MC_MAPPING_RULES_ENTITY> findByTargetFormModeIgnoreCaseAndTargetCellIgnoreCaseAndActiveFlg(
+			String targetFormMode, String targetCell, String activeFlg);
 }

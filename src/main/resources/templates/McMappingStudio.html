@@ -1,0 +1,1438 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>Market Conduct — Cross-Table Formula Mapping Studio</title>
+	<link rel="icon" th:href="@{/favicon.ico}" type="image/x-icon" />
+	<link rel="stylesheet" th:href="@{/webjars/bootstrap/4.3.1/css/bootstrap.min.css}" />
+	<link rel="stylesheet" th:href="@{/webjars/font-awesome/5.9.0/css/all.min.css}" />
+	<link rel="stylesheet" th:href="@{/css/bank-theme.css}" />
+	<link rel="stylesheet" th:href="@{/css/CustomButton.css}" />
+	<script th:src="@{/webjars/jquery/3.4.1/jquery.min.js}"></script>
+	<script th:src="@{/webjars/popper.js/1.14.7/umd/popper.min.js}"></script>
+	<script th:src="@{/webjars/bootstrap/4.3.1/js/bootstrap.min.js}"></script>
+
+	<style>
+		body {
+			background-color: #f7f4f1;
+			color: #2d2d2d;
+			font-family: 'Segoe UI', Arial, sans-serif;
+			font-size: 13px;
+			margin: 0;
+			padding-top: 60px;
+		}
+
+		.studio-subheader {
+			background: linear-gradient(135deg, #FF7B00 0%, #E66E00 100%);
+			color: #ffffff;
+			padding: 12px 22px;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			flex-wrap: wrap;
+			gap: 12px;
+			box-shadow: 0 3px 12px rgba(230, 110, 0, 0.22);
+		}
+
+		.studio-title-group {
+			display: flex;
+			align-items: center;
+			gap: 12px;
+		}
+
+		.studio-back-btn {
+			background: #ffffff;
+			color: #FF7B00;
+			border: none;
+			width: 36px;
+			height: 36px;
+			border-radius: 50%;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			font-size: 15px;
+			cursor: pointer;
+			box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+			transition: transform 0.15s ease, background-color 0.2s ease;
+		}
+
+		.studio-back-btn:hover {
+			transform: scale(1.06);
+			background: #fff8f1;
+		}
+
+		.studio-title-group h4 {
+			margin: 0;
+			font-size: 19px;
+			font-weight: 700;
+			color: #ffffff;
+		}
+
+		.studio-origin-pill {
+			background: rgba(255, 255, 255, 0.2);
+			border: 1px solid rgba(255, 255, 255, 0.35);
+			color: #ffffff;
+			border-radius: 999px;
+			padding: 3px 11px;
+			font-size: 11px;
+			font-weight: 600;
+			letter-spacing: 0.2px;
+		}
+
+		.studio-header-actions {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+
+		.studio-btn-outline {
+			background: rgba(255, 255, 255, 0.15);
+			color: #ffffff;
+			border: 1px solid rgba(255, 255, 255, 0.7);
+			border-radius: 20px;
+			padding: 6px 15px;
+			font-size: 12px;
+			font-weight: 600;
+			cursor: pointer;
+			transition: background 0.2s ease;
+		}
+
+		.studio-btn-outline:hover {
+			background: rgba(255, 255, 255, 0.28);
+			color: #ffffff;
+		}
+
+		.studio-btn-white {
+			background: #ffffff;
+			color: #E66E00;
+			border: none;
+			border-radius: 20px;
+			padding: 6px 16px;
+			font-size: 12px;
+			font-weight: 700;
+			cursor: pointer;
+			box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+		}
+
+		.studio-btn-white:hover {
+			background: #fff5eb;
+		}
+
+		.studio-container {
+			max-width: 1520px;
+			margin: 16px auto 28px;
+			padding: 0 18px;
+		}
+
+		.studio-card {
+			background: #ffffff;
+			border: 1px solid #e7dfd8;
+			border-radius: 12px;
+			box-shadow: 0 4px 14px rgba(61, 43, 31, 0.05);
+			padding: 18px 20px;
+			height: 100%;
+		}
+
+		.studio-card-title {
+			font-size: 15px;
+			font-weight: 700;
+			color: #2d2d2d;
+			margin-bottom: 14px;
+			padding-bottom: 8px;
+			border-bottom: 2px solid #fff0e2;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+		}
+
+		.form-label-sm {
+			font-size: 12px;
+			font-weight: 600;
+			color: #4b5563;
+			margin-bottom: 4px;
+		}
+
+		.expr-canvas {
+			min-height: 76px;
+			background: #faf8f6;
+			border: 1px solid #dfd6cd;
+			border-radius: 8px;
+			padding: 10px 12px;
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 6px;
+		}
+
+		.expr-empty-hint {
+			color: #9ca3af;
+			font-style: italic;
+			font-size: 12px;
+		}
+
+		.chip-cell {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			background: #eef4ff;
+			border: 1px solid #bfd3ff;
+			color: #1e3a8a;
+			border-radius: 6px;
+			padding: 4px 8px;
+			font-size: 12px;
+			font-weight: 600;
+		}
+
+		.chip-cell .chip-table {
+			color: #2563eb;
+			font-weight: 700;
+		}
+
+		.chip-op {
+			display: inline-flex;
+			align-items: center;
+			gap: 4px;
+			background: #fff3e6;
+			border: 1px solid #ffd2a6;
+			color: #c25100;
+			border-radius: 6px;
+			padding: 4px 9px;
+			font-size: 12px;
+			font-weight: 700;
+		}
+
+		.chip-remove {
+			cursor: pointer;
+			color: #6b7280;
+			font-size: 11px;
+			margin-left: 2px;
+			line-height: 1;
+		}
+
+		.chip-remove:hover {
+			color: #dc2626;
+		}
+
+		.keypad-row {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 6px;
+			margin: 10px 0;
+		}
+
+		.keypad-btn {
+			background: #ffffff;
+			border: 1px solid #d1d5db;
+			border-radius: 6px;
+			padding: 5px 12px;
+			font-size: 13px;
+			font-weight: 700;
+			color: #374151;
+			cursor: pointer;
+			transition: all 0.15s ease;
+		}
+
+		.keypad-btn:hover {
+			border-color: #FF7B00;
+			color: #E66E00;
+			background: #fff8f0;
+		}
+
+		.raw-preview-bar {
+			margin-top: 8px;
+			padding: 8px 12px;
+			background: #f9fafb;
+			border: 1px dashed #d1d5db;
+			border-radius: 6px;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+		}
+
+		.raw-code {
+			font-family: Consolas, Monaco, monospace;
+			font-size: 12px;
+			color: #1f2937;
+			word-break: break-all;
+		}
+
+		.syntax-pill {
+			font-size: 11px;
+			font-weight: 600;
+			border-radius: 999px;
+			padding: 3px 10px;
+			white-space: nowrap;
+		}
+
+		.syntax-pill--ok {
+			background: #dcfce7;
+			color: #166534;
+		}
+
+		.syntax-pill--err {
+			background: #fee2e2;
+			color: #991b1b;
+		}
+
+		.dryrun-bar {
+			margin-top: 12px;
+			padding: 10px 12px;
+			background: #fffbf6;
+			border: 1px solid #f3dcc4;
+			border-radius: 8px;
+		}
+
+		.status-notice {
+			margin-top: 10px;
+			padding: 8px 10px;
+			border-radius: 6px;
+			font-size: 12px;
+			display: none;
+		}
+
+		.status-notice--warn {
+			background: #fff8e1;
+			border: 1px solid #ffe082;
+			color: #7c4d00;
+		}
+
+		.status-notice--info {
+			background: #eef6ff;
+			border: 1px solid #bfdbfe;
+			color: #1e40af;
+		}
+
+		.status-notice--danger {
+			background: #fef2f2;
+			border: 1px solid #fecaca;
+			color: #991b1b;
+		}
+
+		.btn-orange-primary {
+			background: linear-gradient(135deg, #FF7B00, #E66E00);
+			color: #ffffff;
+			border: none;
+			border-radius: 6px;
+			padding: 7px 16px;
+			font-size: 12.5px;
+			font-weight: 600;
+			cursor: pointer;
+		}
+
+		.btn-orange-primary:hover {
+			background: linear-gradient(135deg, #E66E00, #cc6000);
+			color: #ffffff;
+		}
+
+		.rules-table th {
+			background-color: #f8f4f0;
+			color: #3d2b1f;
+			font-size: 12px;
+			font-weight: 700;
+			border-bottom: 2px solid #eadfd5;
+			white-space: nowrap;
+		}
+
+		.rules-table td {
+			vertical-align: middle;
+			font-size: 12px;
+		}
+
+		.badge-active {
+			background: #dcfce7;
+			color: #166534;
+			padding: 4px 9px;
+			border-radius: 999px;
+			font-weight: 600;
+			font-size: 11px;
+		}
+
+		.badge-inactive {
+			background: #f3f4f6;
+			color: #4b5563;
+			padding: 4px 9px;
+			border-radius: 999px;
+			font-weight: 600;
+			font-size: 11px;
+		}
+
+		.searchable-picker {
+			position: relative;
+		}
+
+		.picker-dropdown-list {
+			position: absolute;
+			top: 100%;
+			left: 0;
+			right: 0;
+			z-index: 1200;
+			max-height: 240px;
+			overflow-y: auto;
+			background: #ffffff;
+			border: 1px solid #d1d5db;
+			border-radius: 6px;
+			box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
+			display: none;
+		}
+
+		.picker-option {
+			padding: 7px 10px;
+			cursor: pointer;
+			border-bottom: 1px solid #f3f4f6;
+			font-size: 12px;
+		}
+
+		.picker-option:hover {
+			background: #fff5eb;
+		}
+
+		.picker-option .opt-code {
+			font-weight: 700;
+			color: #1f2937;
+		}
+
+		.picker-option .opt-label {
+			color: #6b7280;
+			font-size: 11px;
+			display: block;
+		}
+
+		/* Period dropdown */
+		.period-picker-wrap {
+			position: relative;
+			display: inline-block;
+		}
+
+		.period-dd {
+			display: none;
+			position: absolute;
+			top: 38px;
+			left: 0;
+			z-index: 1300;
+			width: 245px;
+			background: #ffffff;
+			border: 1px solid #ddd;
+			border-radius: 8px;
+			padding: 10px;
+			box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
+		}
+
+		.period-dd.active {
+			display: block;
+		}
+
+		.period-year-nav {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			font-weight: 700;
+			margin-bottom: 8px;
+		}
+
+		.period-year-nav button {
+			border: none;
+			background: #f3f4f6;
+			color: #E66E00;
+			font-weight: 700;
+			border-radius: 4px;
+			width: 28px;
+			height: 26px;
+			cursor: pointer;
+		}
+
+		.period-q-grid {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 6px;
+			margin-bottom: 6px;
+		}
+
+		.period-btn {
+			border: 1px solid #ddd;
+			background: #fff;
+			border-radius: 5px;
+			padding: 5px;
+			font-size: 12px;
+			cursor: pointer;
+		}
+
+		.period-btn.active {
+			background: #FF7B00;
+			color: #fff;
+			border-color: #FF7B00;
+		}
+
+		#bob-loader {
+			position: fixed;
+			inset: 0;
+			background: rgba(255, 255, 255, 0.65);
+			z-index: 99999;
+			display: none;
+			align-items: center;
+			justify-content: center;
+		}
+
+		#bob-loader[aria-hidden="false"] {
+			display: flex;
+		}
+	</style>
+</head>
+
+<body>
+	<div id="bob-loader" aria-hidden="true">
+		<div class="spinner-border text-warning" role="status" style="width: 3rem; height: 3rem;"></div>
+	</div>
+
+	<div id="mainHeader" th:insert="XBRLHeaderMenu :: header"></div>
+
+	<div class="studio-subheader">
+		<div class="studio-title-group">
+			<button type="button" class="studio-back-btn" onclick="returnToSpecialAllocation()" title="Back to Special Allocation">
+				<i class="fa fa-arrow-left"></i>
+			</button>
+			<h4>Cross-Table Formula Mapping Studio</h4>
+			<span class="studio-origin-pill">Opened from Special Allocation</span>
+		</div>
+		<div class="studio-header-actions">
+			<button type="button" class="studio-btn-outline" onclick="returnToSpecialAllocation()">
+				<i class="fa fa-sliders-h mr-1"></i> Special Allocation
+			</button>
+			<button type="button" class="studio-btn-white" onclick="resetRuleEditor()">
+				<i class="fa fa-plus mr-1"></i> New Mapping Rule
+			</button>
+		</div>
+	</div>
+
+	<div class="studio-container">
+		<div class="row">
+			<!-- Left Column: Target Cell & Output Settings -->
+			<div class="col-lg-4 mb-3">
+				<div class="studio-card">
+					<div class="studio-card-title">
+						<span>1. Target Cell &amp; Output Settings</span>
+						<span id="editingRuleBadge" class="badge badge-warning" style="display:none; font-size:11px;"></span>
+					</div>
+
+					<input type="hidden" id="ruleIdInput" value="" />
+
+					<div class="form-group mb-2">
+						<label class="form-label-sm" for="ruleNameInput">Rule Name (Optional)</label>
+						<input type="text" id="ruleNameInput" class="form-control form-control-sm"
+							placeholder="e.g. Total Employees Cross-Table Mapping" maxlength="120" />
+					</div>
+
+					<div class="form-group mb-2">
+						<label class="form-label-sm" for="targetFormModeSelect">Target Table / Tab</label>
+						<select id="targetFormModeSelect" class="form-control form-control-sm">
+							<option th:each="entry : ${formModes}" th:value="${entry.key}" th:text="${entry.value}"
+								th:selected="${entry.key == targetFormMode}"></option>
+						</select>
+					</div>
+
+					<div class="form-group mb-2 searchable-picker" id="targetPickerWrap">
+						<label class="form-label-sm" for="targetCellSearch">Target Cell (Result)</label>
+						<input type="hidden" id="targetCellInput" th:value="${targetCell}" />
+						<input type="text" id="targetCellSearch" class="form-control form-control-sm"
+							placeholder="Search field code or description..." autocomplete="off" />
+						<div id="targetCellDropdown" class="picker-dropdown-list"></div>
+					</div>
+
+					<div class="form-row mt-2">
+						<div class="col-6">
+							<label class="form-label-sm" for="roundScaleInput">Decimal Scale</label>
+							<input type="number" id="roundScaleInput" class="form-control form-control-sm" min="0" max="6" value="2" />
+						</div>
+						<div class="col-6">
+							<label class="form-label-sm" for="execOrderInput">Execution Order</label>
+							<input type="number" id="execOrderInput" class="form-control form-control-sm" min="1" max="99999" value="10" />
+						</div>
+					</div>
+
+					<div class="d-flex align-items-center justify-content-between mt-3">
+						<div class="custom-control custom-switch">
+							<input type="checkbox" class="custom-control-input" id="isPercentageSwitch" />
+							<label class="custom-control-label font-weight-bold" for="isPercentageSwitch" style="font-size:12px;">
+								Percentage Output (&times; 100)
+							</label>
+						</div>
+						<div class="custom-control custom-switch">
+							<input type="checkbox" class="custom-control-input" id="activeFlgSwitch" checked="checked" />
+							<label class="custom-control-label font-weight-bold text-success" for="activeFlgSwitch" style="font-size:12px;">
+								Active Rule
+							</label>
+						</div>
+					</div>
+
+					<div id="targetAllocNotice" class="status-notice status-notice--warn"></div>
+					<div id="targetConflictNotice" class="status-notice status-notice--danger"></div>
+					<div id="targetCascadeNotice" class="status-notice status-notice--info"></div>
+				</div>
+			</div>
+
+			<!-- Right Column: Visual Formula Builder -->
+			<div class="col-lg-8 mb-3">
+				<div class="studio-card">
+					<div class="studio-card-title">
+						<span>2. Visual Formula Builder (Cross-Table &amp; Intra-Table)</span>
+						<div class="custom-control custom-switch">
+							<input type="checkbox" class="custom-control-input" id="rawModeToggle" />
+							<label class="custom-control-label" for="rawModeToggle" style="font-size:11.5px; font-weight:600; color:#6b7280;">
+								Advanced Raw Formula
+							</label>
+						</div>
+					</div>
+
+					<!-- Source Picker Row -->
+					<div class="form-row align-items-end">
+						<div class="col-md-4 mb-2">
+							<label class="form-label-sm" for="sourceFormModeSelect">Source Table</label>
+							<select id="sourceFormModeSelect" class="form-control form-control-sm">
+								<option th:each="entry : ${formModes}" th:value="${entry.key}" th:text="${entry.value}"></option>
+							</select>
+						</div>
+						<div class="col-md-6 mb-2 searchable-picker" id="sourcePickerWrap">
+							<label class="form-label-sm" for="sourceCellSearch">Source Field / Cell</label>
+							<input type="hidden" id="sourceCellInput" value="" />
+							<input type="text" id="sourceCellSearch" class="form-control form-control-sm"
+								placeholder="Search source cell code or label..." autocomplete="off" />
+							<div id="sourceCellDropdown" class="picker-dropdown-list"></div>
+						</div>
+						<div class="col-md-2 mb-2">
+							<button type="button" id="insertOperandBtn" class="btn-orange-primary w-100" style="padding: 5px 10px;">
+								<i class="fa fa-plus mr-1"></i> Insert
+							</button>
+						</div>
+					</div>
+
+					<!-- Operator Keypad -->
+					<div class="keypad-row">
+						<button type="button" class="keypad-btn" onclick="appendToken('OP', '+')">+</button>
+						<button type="button" class="keypad-btn" onclick="appendToken('OP', '-')">-</button>
+						<button type="button" class="keypad-btn" onclick="appendToken('OP', '*')">*</button>
+						<button type="button" class="keypad-btn" onclick="appendToken('OP', '/')">/</button>
+						<button type="button" class="keypad-btn" onclick="appendToken('OP', '(')">(</button>
+						<button type="button" class="keypad-btn" onclick="appendToken('OP', ')')">)</button>
+						<button type="button" class="keypad-btn" onclick="wrapPercent100()">&times; 100</button>
+						<button type="button" class="keypad-btn" onclick="appendConstPrompt()">+ Number</button>
+						<button type="button" class="keypad-btn text-warning" onclick="backspaceToken()"><i class="fa fa-backspace"></i> Undo</button>
+						<button type="button" class="keypad-btn text-danger" onclick="clearTokens()">Clear</button>
+					</div>
+
+					<!-- Visual Canvas -->
+					<div id="exprCanvas" class="expr-canvas">
+						<span class="expr-empty-hint">Select a Source Table &amp; Cell above, then click Insert Operand and operators...</span>
+					</div>
+
+					<!-- Advanced Raw Editor -->
+					<div id="rawEditorBox" class="mt-2" style="display:none;">
+						<label class="form-label-sm" for="rawFormulaInput">Raw Token Expression (<code>{formMode:CELL_NAME}</code>)</label>
+						<input type="text" id="rawFormulaInput" class="form-control form-control-sm raw-code"
+							placeholder="{bankconsumers:R22_NO_CON_START} + {bankconsumers:R22_NO_NEW_CON_ONB_GNP}" />
+					</div>
+
+					<!-- Raw Preview + Client Validation Badge -->
+					<div class="raw-preview-bar">
+						<span id="rawPreviewText" class="raw-code">—</span>
+						<span id="syntaxStatusPill" class="syntax-pill syntax-pill--err">Empty formula</span>
+					</div>
+
+					<!-- Live Dry-Run Simulator -->
+					<div class="dryrun-bar">
+						<div class="d-flex align-items-center flex-wrap" style="gap: 10px;">
+							<span class="font-weight-bold" style="font-size:12px; color:#7c4d00;">Test Period:</span>
+							<div class="period-picker-wrap" id="studioPeriodWrap">
+								<input type="text" id="studioDateInput" class="form-control form-control-sm" readonly
+									style="width: 195px; cursor: pointer; background:#fff;" />
+								<div class="period-dd" id="studioPeriodDd">
+									<div class="period-year-nav">
+										<button type="button" id="studioPrevYr">&lt;</button>
+										<span id="studioYearLbl">2026</span>
+										<button type="button" id="studioNextYr">&gt;</button>
+									</div>
+									<div class="period-q-grid">
+										<button type="button" class="period-btn" data-m="2">Mar (Q1)</button>
+										<button type="button" class="period-btn" data-m="5">Jun (Q2)</button>
+										<button type="button" class="period-btn" data-m="8">Sep (Q3)</button>
+										<button type="button" class="period-btn" data-m="11">Dec (Q4)</button>
+									</div>
+									<button type="button" class="period-btn w-100" id="studioYearlyBtn">Yearly (Dec 31)</button>
+								</div>
+							</div>
+
+							<button type="button" id="dryRunBtn" class="btn btn-sm btn-outline-dark font-weight-bold">
+								<i class="fa fa-play mr-1"></i> Dry-Run Test
+							</button>
+
+							<button type="button" id="applyPeriodBtn" class="btn btn-sm btn-outline-primary font-weight-bold" style="display:none;">
+								<i class="fa fa-bolt mr-1"></i> Apply to Selected Period
+							</button>
+						</div>
+
+						<div id="dryRunOutput" class="mt-2" style="font-size:12px; display:none;"></div>
+					</div>
+
+					<!-- Bottom Action Row -->
+					<div class="d-flex justify-content-between align-items-center mt-3">
+						<div id="saveAlertBox" style="font-size:12px; font-weight:600;"></div>
+						<div class="d-flex" style="gap: 8px;">
+							<button type="button" class="btn btn-sm btn-light border" onclick="resetRuleEditor()">Reset</button>
+							<button type="button" id="saveRuleBtn" class="btn-orange-primary">
+								<i class="fa fa-save mr-1"></i> Save &amp; Activate Rule
+							</button>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Bottom Card: Configured Rules Registry -->
+		<div class="studio-card">
+			<div class="studio-card-title">
+				<span>Configured Mapping Rules — <code>RT_MC_MAPPING_RULES</code></span>
+				<div class="d-flex align-items-center" style="gap: 8px;">
+					<select id="rulesTableFilter" class="form-control form-control-sm" style="width: 210px;">
+						<option value="">All Target Tables</option>
+						<option th:each="entry : ${formModes}" th:value="${entry.key}" th:text="${entry.value}"></option>
+					</select>
+					<input type="text" id="rulesKeywordFilter" class="form-control form-control-sm" style="width: 220px;"
+						placeholder="Filter by Rule ID, cell, formula..." />
+				</div>
+			</div>
+
+			<div class="table-responsive">
+				<table class="table table-sm table-hover rules-table mb-0">
+					<thead>
+						<tr>
+							<th>Rule ID</th>
+							<th>Target Table</th>
+							<th>Target Cell</th>
+							<th>Formula Preview</th>
+							<th class="text-center">%</th>
+							<th class="text-center">Order</th>
+							<th class="text-center">Status</th>
+							<th class="text-center">Actions</th>
+						</tr>
+					</thead>
+					<tbody id="rulesTableBody">
+						<tr>
+							<td colspan="8" class="text-center text-muted py-3">Loading mapping rules...</td>
+						</tr>
+					</tbody>
+				</table>
+			</div>
+		</div>
+	</div>
+
+	<script th:inline="javascript">
+		const INITIAL_RETURN_MODE = /*[[${returnFormMode}]]*/ 'bankinformation';
+		const INITIAL_TARGET_MODE = /*[[${targetFormMode}]]*/ 'bankinformation';
+		const INITIAL_TARGET_CELL = /*[[${targetCell}]]*/ '';
+		const INITIAL_REPORT_DATE = /*[[${REPORT_DATE}]]*/ '31-03-2026';
+		const INITIAL_TIMEPERIOD = /*[[${timeperiod}]]*/ 'QUARTERLY';
+		const FORM_MODE_LABELS = /*[[${formModes}]]*/ {};
+
+		let allRulesCache = [];
+		let catalogByMode = {};
+		let formulaTokens = [];
+		let activeReportDate = INITIAL_REPORT_DATE || '31-03-2026';
+		let activeTimeperiod = (INITIAL_TIMEPERIOD || 'QUARTERLY').toUpperCase();
+
+		function escHtml(str) {
+			return String(str == null ? '' : str).replace(/[&<>"']/g, function (c) {
+				return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+			});
+		}
+
+		function showLoader(show) {
+			const el = document.getElementById('bob-loader');
+			if (el) el.setAttribute('aria-hidden', show ? 'false' : 'true');
+		}
+
+		function returnToSpecialAllocation() {
+			const mode = INITIAL_RETURN_MODE || document.getElementById('targetFormModeSelect').value || 'bankinformation';
+			window.location.href = `./RT_MC_Reports?formmode=${encodeURIComponent(mode)}&specialvalid=YES&reportDate=${encodeURIComponent(activeReportDate)}&timeperiod=${encodeURIComponent(activeTimeperiod)}`;
+		}
+
+		function shortTableName(formMode) {
+			const full = FORM_MODE_LABELS[formMode] || formMode;
+			const idx = full.indexOf(' - ');
+			return idx > 0 ? full.substring(0, idx) : full;
+		}
+
+		function loadCatalog(formMode) {
+			if (catalogByMode[formMode]) {
+				return Promise.resolve(catalogByMode[formMode]);
+			}
+			return fetch(`./api/mc-mappings/catalog?formMode=${encodeURIComponent(formMode)}`)
+				.then(r => r.ok ? r.json() : [])
+				.then(list => {
+					catalogByMode[formMode] = Array.isArray(list) ? list : [];
+					return catalogByMode[formMode];
+				});
+		}
+
+		function renderPickerList(dropdownEl, list, query, onSelect) {
+			const q = (query || '').trim().toLowerCase();
+			const filtered = list.filter(item => {
+				if (!q) return true;
+				return item.cellName.toLowerCase().includes(q)
+					|| (item.label && item.label.toLowerCase().includes(q));
+			}).slice(0, 80);
+
+			if (filtered.length === 0) {
+				dropdownEl.innerHTML = '<div class="picker-option text-muted">No matching fields found</div>';
+			} else {
+				dropdownEl.innerHTML = filtered.map(item => {
+					const badge = item.isTotalRow ? ' <span class="badge badge-light border">Total</span>' : '';
+					const allocBadge = item.isDeptAllocated
+						? ` <span class="badge badge-warning">Dept: ${escHtml(item.deptAllocation)}</span>`
+						: '';
+					return `<div class="picker-option" data-cell="${escHtml(item.cellName)}">
+						<span class="opt-code">${escHtml(item.cellName)}${badge}${allocBadge}</span>
+						<span class="opt-label">${escHtml(item.label || item.columnSuffix)}</span>
+					</div>`;
+				}).join('');
+			}
+			dropdownEl.querySelectorAll('.picker-option[data-cell]').forEach(opt => {
+				opt.addEventListener('mousedown', function (e) {
+					e.preventDefault();
+					const code = this.getAttribute('data-cell');
+					const item = list.find(x => x.cellName === code);
+					dropdownEl.style.display = 'none';
+					if (item) onSelect(item);
+				});
+			});
+			dropdownEl.style.display = 'block';
+		}
+
+		function setupPicker(searchId, hiddenId, dropdownId, modeSelectId, onSelectCallback) {
+			const searchEl = document.getElementById(searchId);
+			const hiddenEl = document.getElementById(hiddenId);
+			const dropdownEl = document.getElementById(dropdownId);
+			const modeEl = document.getElementById(modeSelectId);
+
+			function openAndFilter() {
+				const mode = modeEl.value;
+				loadCatalog(mode).then(list => {
+					renderPickerList(dropdownEl, list, searchEl.value, item => {
+						hiddenEl.value = item.cellName;
+						searchEl.value = item.label ? `${item.cellName} — ${item.label}` : item.cellName;
+						if (onSelectCallback) onSelectCallback(mode, item);
+					});
+				});
+			}
+
+			searchEl.addEventListener('focus', openAndFilter);
+			searchEl.addEventListener('input', function () {
+				if (hiddenEl.value && !searchEl.value.toUpperCase().startsWith(hiddenEl.value.toUpperCase())) {
+					hiddenEl.value = '';
+				}
+				openAndFilter();
+			});
+			searchEl.addEventListener('blur', function () {
+				setTimeout(() => { dropdownEl.style.display = 'none'; }, 160);
+			});
+		}
+
+		function refreshTargetInfo() {
+			const mode = document.getElementById('targetFormModeSelect').value;
+			const cell = document.getElementById('targetCellInput').value;
+			const ruleId = document.getElementById('ruleIdInput').value;
+
+			const allocEl = document.getElementById('targetAllocNotice');
+			const confEl = document.getElementById('targetConflictNotice');
+			const cascEl = document.getElementById('targetCascadeNotice');
+			allocEl.style.display = 'none';
+			confEl.style.display = 'none';
+			cascEl.style.display = 'none';
+
+			if (!mode || !cell) return;
+
+			fetch(`./api/mc-mappings/target-info?formMode=${encodeURIComponent(mode)}&cellName=${encodeURIComponent(cell)}&excludeRuleId=${encodeURIComponent(ruleId || '')}`)
+				.then(r => r.ok ? r.json() : null)
+				.then(info => {
+					if (!info || !info.valid) return;
+					if (info.isNotApplicable) {
+						allocEl.innerHTML = `<i class="fa fa-exclamation-triangle mr-1"></i> <b>Not Applicable in DEPT row:</b> Excel export clears this cell unless allocation changes.`;
+						allocEl.style.display = 'block';
+					} else if (info.isDeptAllocated) {
+						allocEl.innerHTML = `<i class="fa fa-exclamation-triangle mr-1"></i> <b>Allocated to (${escHtml(info.deptAllocation)}):</b> Auto-mapping will overwrite manual maker entries whenever a source operand is saved.`;
+						allocEl.style.display = 'block';
+					}
+					if (info.existingActiveRuleId) {
+						confEl.innerHTML = `<i class="fa fa-ban mr-1"></i> <b>Duplicate Target:</b> Active rule <b>${escHtml(info.existingActiveRuleId)}</b> already maps this cell. Click Edit on ${escHtml(info.existingActiveRuleId)} instead.`;
+						confEl.style.display = 'block';
+					}
+					if (info.downstreamRuleIds && info.downstreamRuleIds.length > 0) {
+						cascEl.innerHTML = `<i class="fa fa-project-diagram mr-1"></i> <b>Auto-cascades downstream:</b> ${escHtml(info.downstreamRuleIds.join(', '))}`;
+						cascEl.style.display = 'block';
+					}
+				});
+		}
+
+		function buildFormulaString() {
+			if (document.getElementById('rawModeToggle').checked) {
+				return (document.getElementById('rawFormulaInput').value || '').trim();
+			}
+			return formulaTokens.map(t => {
+				if (t.type === 'CELL') {
+					return `{${t.formMode}:${t.cellName}}`;
+				}
+				return t.value;
+			}).join(' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
+		}
+
+		function renderExpressionCanvas() {
+			const canvas = document.getElementById('exprCanvas');
+			if (formulaTokens.length === 0) {
+				canvas.innerHTML = '<span class="expr-empty-hint">Select a Source Table &amp; Cell above, then click Insert Operand and operators...</span>';
+			} else {
+				canvas.innerHTML = formulaTokens.map((t, idx) => {
+					if (t.type === 'CELL') {
+						return `<span class="chip-cell" title="${escHtml(t.label || t.cellName)}">
+							<span class="chip-table">${escHtml(shortTableName(t.formMode))}</span>
+							<span>&middot; ${escHtml(t.cellName)}</span>
+							<span class="chip-remove" onclick="removeToken(${idx})" title="Remove">&times;</span>
+						</span>`;
+					}
+					return `<span class="chip-op">
+						<span>${escHtml(t.value)}</span>
+						<span class="chip-remove" onclick="removeToken(${idx})" title="Remove">&times;</span>
+					</span>`;
+				}).join('');
+			}
+
+			const expr = buildFormulaString();
+			document.getElementById('rawFormulaInput').value = expr;
+			document.getElementById('rawPreviewText').textContent = expr || '—';
+			validateClientPreview(expr);
+		}
+
+		function validateClientPreview(expr) {
+			const pill = document.getElementById('syntaxStatusPill');
+			if (!expr) {
+				pill.className = 'syntax-pill syntax-pill--err';
+				pill.textContent = 'Empty formula';
+				return false;
+			}
+			let bal = 0;
+			for (let ch of expr) {
+				if (ch === '(') bal++;
+				else if (ch === ')') bal--;
+				if (bal < 0) break;
+			}
+			const hasToken = /\{[a-zA-Z0-9_]+:[a-zA-Z0-9_]+\}/.test(expr);
+			if (bal !== 0) {
+				pill.className = 'syntax-pill syntax-pill--err';
+				pill.textContent = 'Unbalanced parentheses';
+				return false;
+			}
+			if (!hasToken) {
+				pill.className = 'syntax-pill syntax-pill--err';
+				pill.textContent = 'Needs at least one {table:CELL}';
+				return false;
+			}
+			pill.className = 'syntax-pill syntax-pill--ok';
+			pill.innerHTML = '<i class="fa fa-check mr-1"></i> Ready to Test / Save';
+			return true;
+		}
+
+		function parseFormulaToTokens(expr) {
+			const tokens = [];
+			if (!expr) return tokens;
+			const re = /(\{[a-zA-Z0-9_]+:[a-zA-Z0-9_]+\}|\d+(?:\.\d+)?|[+\-*/()])/g;
+			let m;
+			while ((m = re.exec(expr)) !== null) {
+				const part = m[1];
+				if (part.startsWith('{')) {
+					const inner = part.slice(1, -1).split(':');
+					tokens.push({
+						type: 'CELL',
+						formMode: inner[0].trim().toLowerCase(),
+						cellName: inner[1].trim().toUpperCase(),
+						label: ''
+					});
+				} else if (/^\d/.test(part)) {
+					tokens.push({ type: 'CONST', value: part });
+				} else {
+					tokens.push({ type: 'OP', value: part });
+				}
+			}
+			return tokens;
+		}
+
+		function appendToken(type, value) {
+			if (document.getElementById('rawModeToggle').checked) {
+				const raw = document.getElementById('rawFormulaInput');
+				raw.value = (raw.value + ' ' + value).trim();
+				document.getElementById('rawPreviewText').textContent = raw.value;
+				validateClientPreview(raw.value);
+				return;
+			}
+			formulaTokens.push({ type, value });
+			renderExpressionCanvas();
+		}
+
+		function wrapPercent100() {
+			if (formulaTokens.length === 0) {
+				appendToken('CONST', '100');
+				return;
+			}
+			const hasOuterParens = formulaTokens[0].value === '(' && formulaTokens[formulaTokens.length - 1].value === ')';
+			if (!hasOuterParens) {
+				formulaTokens.unshift({ type: 'OP', value: '(' });
+				formulaTokens.push({ type: 'OP', value: ')' });
+			}
+			formulaTokens.push({ type: 'OP', value: '*' });
+			formulaTokens.push({ type: 'CONST', value: '100' });
+			document.getElementById('isPercentageSwitch').checked = true;
+			renderExpressionCanvas();
+		}
+
+		function appendConstPrompt() {
+			const num = prompt('Enter numeric constant (e.g., 100 or 0.5):', '100');
+			if (num === null) return;
+			const clean = num.trim();
+			if (!/^\d+(\.\d+)?$/.test(clean)) {
+				alert('Please enter a valid positive number.');
+				return;
+			}
+			appendToken('CONST', clean);
+		}
+
+		function removeToken(idx) {
+			formulaTokens.splice(idx, 1);
+			renderExpressionCanvas();
+		}
+
+		function backspaceToken() {
+			if (formulaTokens.length > 0) {
+				formulaTokens.pop();
+				renderExpressionCanvas();
+			}
+		}
+
+		function clearTokens() {
+			formulaTokens = [];
+			document.getElementById('rawFormulaInput').value = '';
+			renderExpressionCanvas();
+		}
+
+		document.getElementById('insertOperandBtn').addEventListener('click', function () {
+			const mode = document.getElementById('sourceFormModeSelect').value;
+			const cell = document.getElementById('sourceCellInput').value;
+			if (!mode || !cell) {
+				alert('Please select a Source Field / Cell first.');
+				return;
+			}
+			const list = catalogByMode[mode] || [];
+			const item = list.find(x => x.cellName === cell);
+			if (document.getElementById('rawModeToggle').checked) {
+				const raw = document.getElementById('rawFormulaInput');
+				raw.value = (raw.value + ` {${mode}:${cell}}`).trim();
+				document.getElementById('rawPreviewText').textContent = raw.value;
+				validateClientPreview(raw.value);
+				return;
+			}
+			formulaTokens.push({
+				type: 'CELL',
+				formMode: mode,
+				cellName: cell,
+				label: item ? item.label : cell
+			});
+			renderExpressionCanvas();
+		});
+
+		document.getElementById('rawModeToggle').addEventListener('change', function () {
+			const rawBox = document.getElementById('rawEditorBox');
+			const canvas = document.getElementById('exprCanvas');
+			if (this.checked) {
+				rawBox.style.display = 'block';
+				canvas.style.opacity = '0.5';
+			} else {
+				formulaTokens = parseFormulaToTokens(document.getElementById('rawFormulaInput').value);
+				rawBox.style.display = 'none';
+				canvas.style.opacity = '1';
+				renderExpressionCanvas();
+			}
+		});
+
+		document.getElementById('rawFormulaInput').addEventListener('input', function () {
+			document.getElementById('rawPreviewText').textContent = this.value.trim() || '—';
+			validateClientPreview(this.value.trim());
+		});
+
+		document.getElementById('targetFormModeSelect').addEventListener('change', function () {
+			document.getElementById('targetCellInput').value = '';
+			document.getElementById('targetCellSearch').value = '';
+			refreshTargetInfo();
+		});
+
+		document.getElementById('sourceFormModeSelect').addEventListener('change', function () {
+			document.getElementById('sourceCellInput').value = '';
+			document.getElementById('sourceCellSearch').value = '';
+		});
+
+		function showSaveMsg(msg, isError) {
+			const box = document.getElementById('saveAlertBox');
+			box.className = isError ? 'text-danger' : 'text-success';
+			box.innerHTML = msg;
+		}
+
+		document.getElementById('dryRunBtn').addEventListener('click', function () {
+			const expr = buildFormulaString();
+			const outEl = document.getElementById('dryRunOutput');
+			outEl.style.display = 'none';
+
+			const payload = {
+				ruleId: document.getElementById('ruleIdInput').value || null,
+				targetFormMode: document.getElementById('targetFormModeSelect').value,
+				targetCell: document.getElementById('targetCellInput').value,
+				formulaExpr: expr,
+				roundScale: parseInt(document.getElementById('roundScaleInput').value || '2', 10),
+				reportDate: activeReportDate,
+				timeperiod: activeTimeperiod
+			};
+
+			showLoader(true);
+			fetch('./api/mc-mappings/dry-run', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(payload)
+			})
+				.then(r => r.json())
+				.then(res => {
+					showLoader(false);
+					outEl.style.display = 'block';
+					if (!res.valid) {
+						outEl.innerHTML = `<span class="text-danger font-weight-bold"><i class="fa fa-times-circle mr-1"></i> ${escHtml(res.error || 'Formula validation failed')}</span>`;
+						return;
+					}
+					const opSummary = (res.operands || []).map(o =>
+						`<span class="badge badge-light border mr-1">${escHtml(o.cellName)}: <b>${escHtml(o.numericValue)}</b></span>`
+					).join(' ');
+					let cascHtml = '';
+					if (res.downstreamPreview && res.downstreamPreview.length > 0) {
+						cascHtml = ' &rarr; Cascades: ' + res.downstreamPreview.map(c =>
+							`<span class="badge badge-info mr-1">${escHtml(c.ruleId)} (${escHtml(c.targetCell)} = ${escHtml(c.simulatedValue)})</span>`
+						).join(' ');
+					}
+					outEl.innerHTML = `<div><span class="text-success font-weight-bold"><i class="fa fa-check-circle mr-1"></i> Preview Result = ${escHtml(res.result)}</span> ${cascHtml}</div>
+						<div class="mt-1">${opSummary}</div>`;
+				})
+				.catch(err => {
+					showLoader(false);
+					outEl.style.display = 'block';
+					outEl.innerHTML = `<span class="text-danger">Dry-Run failed: ${escHtml(err.message)}</span>`;
+				});
+		});
+
+		document.getElementById('saveRuleBtn').addEventListener('click', function () {
+			const targetMode = document.getElementById('targetFormModeSelect').value;
+			const targetCell = document.getElementById('targetCellInput').value;
+			const expr = buildFormulaString();
+			if (!targetMode || !targetCell) {
+				showSaveMsg('Please select a Target Table and Target Cell.', true);
+				return;
+			}
+			if (!expr) {
+				showSaveMsg('Formula expression cannot be empty.', true);
+				return;
+			}
+
+			const payload = {
+				ruleId: document.getElementById('ruleIdInput').value || null,
+				ruleName: document.getElementById('ruleNameInput').value,
+				targetFormMode: targetMode,
+				targetCell: targetCell,
+				formulaExpr: expr,
+				isPercentage: document.getElementById('isPercentageSwitch').checked ? 'Y' : 'N',
+				roundScale: parseInt(document.getElementById('roundScaleInput').value || '2', 10),
+				execOrder: parseInt(document.getElementById('execOrderInput').value || '10', 10),
+				activeFlg: document.getElementById('activeFlgSwitch').checked ? 'Y' : 'N'
+			};
+
+			showLoader(true);
+			fetch('./api/mc-mappings/rules', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(payload)
+			})
+				.then(async r => {
+					const data = await r.json();
+					if (!r.ok) throw new Error(data.error || 'Save failed');
+					return data;
+				})
+				.then(data => {
+					showLoader(false);
+					showSaveMsg(`<i class="fa fa-check-circle mr-1"></i> ${escHtml(data.message)}`, false);
+					loadAllRules();
+					editRuleById(data.ruleId);
+				})
+				.catch(err => {
+					showLoader(false);
+					showSaveMsg(`<i class="fa fa-exclamation-circle mr-1"></i> ${escHtml(err.message)}`, true);
+				});
+		});
+
+		document.getElementById('applyPeriodBtn').addEventListener('click', function () {
+			const ruleId = document.getElementById('ruleIdInput').value;
+			if (!ruleId) return;
+			if (!confirm(`Recalculate and save rule ${ruleId} (plus downstream cascades) for ${activeReportDate} (${activeTimeperiod})?`)) {
+				return;
+			}
+			showLoader(true);
+			fetch(`./api/mc-mappings/rules/${encodeURIComponent(ruleId)}/apply`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ reportDate: activeReportDate, timeperiod: activeTimeperiod })
+			})
+				.then(async r => {
+					const data = await r.json();
+					if (!r.ok) throw new Error(data.error || 'Apply failed');
+					return data;
+				})
+				.then(data => {
+					showLoader(false);
+					showSaveMsg(`<i class="fa fa-check-circle mr-1"></i> Applied ${escHtml(ruleId)}: Result = <b>${escHtml(data.value)}</b>`, false);
+				})
+				.catch(err => {
+					showLoader(false);
+					showSaveMsg(`<i class="fa fa-exclamation-circle mr-1"></i> ${escHtml(err.message)}`, true);
+				});
+		});
+
+		function loadAllRules() {
+			fetch('./api/mc-mappings/rules')
+				.then(r => r.ok ? r.json() : [])
+				.then(list => {
+					allRulesCache = Array.isArray(list) ? list : [];
+					renderRulesTable();
+				});
+		}
+
+		function renderRulesTable() {
+			const tableFilter = document.getElementById('rulesTableFilter').value;
+			const kw = (document.getElementById('rulesKeywordFilter').value || '').trim().toLowerCase();
+			const tbody = document.getElementById('rulesTableBody');
+
+			const filtered = allRulesCache.filter(r => {
+				if (tableFilter && r.targetFormMode !== tableFilter) return false;
+				if (!kw) return true;
+				return (r.ruleId || '').toLowerCase().includes(kw)
+					|| (r.targetFormMode || '').toLowerCase().includes(kw)
+					|| (r.targetCell || '').toLowerCase().includes(kw)
+					|| (r.formulaExpr || '').toLowerCase().includes(kw)
+					|| (r.ruleName || '').toLowerCase().includes(kw);
+			});
+
+			if (filtered.length === 0) {
+				tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-3">No mapping rules match your filter.</td></tr>';
+				return;
+			}
+
+			tbody.innerHTML = filtered.map(r => {
+				const allocWarn = r.isDeptAllocated
+					? ` <span class="badge badge-warning" title="Allocated to ${escHtml(r.deptAllocation)}">Dept: ${escHtml(r.deptAllocation)}</span>`
+					: '';
+				const statusBadge = r.activeFlg === 'Y'
+					? '<span class="badge-active">Active</span>'
+					: '<span class="badge-inactive">Inactive</span>';
+				const toggleIcon = r.activeFlg === 'Y' ? 'fa-toggle-on text-success' : 'fa-toggle-off text-muted';
+				const nextFlg = r.activeFlg === 'Y' ? 'N' : 'Y';
+				return `<tr>
+					<td><b>${escHtml(r.ruleId)}</b></td>
+					<td>${escHtml(r.targetFormLabel || r.targetFormMode)}</td>
+					<td><code>${escHtml(r.targetCell)}</code>${allocWarn}</td>
+					<td class="raw-code">${escHtml(r.formulaExpr)}</td>
+					<td class="text-center">${r.isPercentage === 'Y' ? 'Yes' : 'No'}</td>
+					<td class="text-center">${escHtml(r.execOrder)}</td>
+					<td class="text-center">${statusBadge}</td>
+					<td class="text-center" style="white-space:nowrap;">
+						<button type="button" class="btn btn-xs btn-outline-primary mr-1" onclick="editRuleById('${escHtml(r.ruleId)}')" title="Edit Rule"><i class="fa fa-edit"></i></button>
+						<button type="button" class="btn btn-xs btn-light border mr-1" onclick="toggleRule('${escHtml(r.ruleId)}', '${nextFlg}')" title="Enable/Disable"><i class="fa ${toggleIcon}"></i></button>
+						<button type="button" class="btn btn-xs btn-outline-danger" onclick="deleteRule('${escHtml(r.ruleId)}')" title="Delete Rule"><i class="fa fa-trash"></i></button>
+					</td>
+				</tr>`;
+			}).join('');
+		}
+
+		function editRuleById(ruleId) {
+			const r = allRulesCache.find(x => x.ruleId === ruleId);
+			if (!r) return;
+
+			document.getElementById('ruleIdInput').value = r.ruleId;
+			document.getElementById('editingRuleBadge').textContent = 'Editing ' + r.ruleId;
+			document.getElementById('editingRuleBadge').style.display = 'inline-block';
+			document.getElementById('applyPeriodBtn').style.display = 'inline-block';
+
+			document.getElementById('ruleNameInput').value = r.ruleName || '';
+			document.getElementById('targetFormModeSelect').value = r.targetFormMode;
+			document.getElementById('targetCellInput').value = r.targetCell;
+			document.getElementById('roundScaleInput').value = r.roundScale != null ? r.roundScale : 2;
+			document.getElementById('execOrderInput').value = r.execOrder != null ? r.execOrder : 10;
+			document.getElementById('isPercentageSwitch').checked = (r.isPercentage === 'Y');
+			document.getElementById('activeFlgSwitch').checked = (r.activeFlg === 'Y');
+
+			loadCatalog(r.targetFormMode).then(list => {
+				const found = list.find(x => x.cellName === r.targetCell);
+				document.getElementById('targetCellSearch').value = found && found.label
+					? `${r.targetCell} — ${found.label}`
+					: r.targetCell;
+				refreshTargetInfo();
+			});
+
+			document.getElementById('rawFormulaInput').value = r.formulaExpr || '';
+			formulaTokens = parseFormulaToTokens(r.formulaExpr || '');
+			renderExpressionCanvas();
+			window.scrollTo({ top: 0, behavior: 'smooth' });
+		}
+
+		function resetRuleEditor() {
+			document.getElementById('ruleIdInput').value = '';
+			document.getElementById('editingRuleBadge').style.display = 'none';
+			document.getElementById('applyPeriodBtn').style.display = 'none';
+			document.getElementById('ruleNameInput').value = '';
+			document.getElementById('targetFormModeSelect').value = INITIAL_TARGET_MODE || 'bankinformation';
+			document.getElementById('targetCellInput').value = '';
+			document.getElementById('targetCellSearch').value = '';
+			document.getElementById('roundScaleInput').value = 2;
+			document.getElementById('execOrderInput').value = (allRulesCache.length + 1) * 10;
+			document.getElementById('isPercentageSwitch').checked = false;
+			document.getElementById('activeFlgSwitch').checked = true;
+			document.getElementById('rawModeToggle').checked = false;
+			document.getElementById('rawEditorBox').style.display = 'none';
+			document.getElementById('exprCanvas').style.opacity = '1';
+			document.getElementById('dryRunOutput').style.display = 'none';
+			showSaveMsg('', false);
+			clearTokens();
+			refreshTargetInfo();
+		}
+
+		function toggleRule(ruleId, nextFlg) {
+			showLoader(true);
+			fetch(`./api/mc-mappings/rules/${encodeURIComponent(ruleId)}/toggle`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ activeFlg: nextFlg })
+			})
+				.then(async r => {
+					const data = await r.json();
+					if (!r.ok) throw new Error(data.error || 'Toggle failed');
+					return data;
+				})
+				.then(() => {
+					showLoader(false);
+					loadAllRules();
+				})
+				.catch(err => {
+					showLoader(false);
+					alert(err.message);
+				});
+		}
+
+		function deleteRule(ruleId) {
+			if (!confirm(`Are you sure you want to permanently delete mapping rule ${ruleId}?`)) {
+				return;
+			}
+			showLoader(true);
+			fetch(`./api/mc-mappings/rules/${encodeURIComponent(ruleId)}`, { method: 'DELETE' })
+				.then(async r => {
+					const data = await r.json();
+					if (!r.ok) throw new Error(data.error || 'Delete failed');
+					return data;
+				})
+				.then(() => {
+					showLoader(false);
+					if (document.getElementById('ruleIdInput').value === ruleId) {
+						resetRuleEditor();
+					}
+					loadAllRules();
+				})
+				.catch(err => {
+					showLoader(false);
+					alert(err.message);
+				});
+		}
+
+		// Period Picker logic
+		(function initStudioPeriodPicker() {
+			const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+			const inp = document.getElementById('studioDateInput');
+			const dd = document.getElementById('studioPeriodDd');
+			const yrLbl = document.getElementById('studioYearLbl');
+			const qBtns = dd.querySelectorAll('.period-btn[data-m]');
+			const yrBtn = document.getElementById('studioYearlyBtn');
+			let yr = parseInt((activeReportDate.split('-')[2] || '2026'), 10);
+
+			function formatLabel(rd, tp) {
+				const p = rd.split('-');
+				const m = parseInt(p[1], 10) - 1;
+				return tp === 'YEARLY' ? `December ${p[2]} - Yearly` : `${months[m]} ${p[2]} - Q${Math.floor(m / 3) + 1}`;
+			}
+
+			inp.value = formatLabel(activeReportDate, activeTimeperiod);
+			yrLbl.textContent = yr;
+
+			inp.addEventListener('click', () => dd.classList.toggle('active'));
+			document.addEventListener('click', e => {
+				if (!document.getElementById('studioPeriodWrap').contains(e.target)) dd.classList.remove('active');
+			});
+			document.getElementById('studioPrevYr').addEventListener('click', () => { yr--; yrLbl.textContent = yr; });
+			document.getElementById('studioNextYr').addEventListener('click', () => { yr++; yrLbl.textContent = yr; });
+
+			qBtns.forEach(b => b.addEventListener('click', () => {
+				const m = parseInt(b.getAttribute('data-m'), 10);
+				const last = new Date(yr, m + 1, 0).getDate();
+				activeReportDate = `${String(last).padStart(2, '0')}-${String(m + 1).padStart(2, '0')}-${yr}`;
+				activeTimeperiod = 'QUARTERLY';
+				inp.value = formatLabel(activeReportDate, activeTimeperiod);
+				dd.classList.remove('active');
+			}));
+
+			yrBtn.addEventListener('click', () => {
+				activeReportDate = `31-12-${yr}`;
+				activeTimeperiod = 'YEARLY';
+				inp.value = formatLabel(activeReportDate, activeTimeperiod);
+				dd.classList.remove('active');
+			});
+		})();
+
+		document.getElementById('rulesTableFilter').addEventListener('change', renderRulesTable);
+		document.getElementById('rulesKeywordFilter').addEventListener('input', renderRulesTable);
+
+		document.addEventListener('DOMContentLoaded', function () {
+			setupPicker('targetCellSearch', 'targetCellInput', 'targetCellDropdown', 'targetFormModeSelect', function () {
+				refreshTargetInfo();
+			});
+			setupPicker('sourceCellSearch', 'sourceCellInput', 'sourceCellDropdown', 'sourceFormModeSelect');
+
+			loadAllRules();
+
+			if (INITIAL_TARGET_MODE) {
+				document.getElementById('targetFormModeSelect').value = INITIAL_TARGET_MODE;
+				loadCatalog(INITIAL_TARGET_MODE).then(list => {
+					if (INITIAL_TARGET_CELL) {
+						const match = list.find(x => x.cellName === INITIAL_TARGET_CELL)
+							|| list.find(x => x.cellName.endsWith('_' + INITIAL_TARGET_CELL.replace(/^R\d+_/, '')) && x.isTotalRow)
+							|| list.find(x => x.cellName.endsWith('_' + INITIAL_TARGET_CELL));
+						if (match) {
+							document.getElementById('targetCellInput').value = match.cellName;
+							document.getElementById('targetCellSearch').value = match.label
+								? `${match.cellName} — ${match.label}`
+								: match.cellName;
+							refreshTargetInfo();
+						}
+					}
+				});
+			}
+		});
+	</script>
+</body>
+
+</html>
