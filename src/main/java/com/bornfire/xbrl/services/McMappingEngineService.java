@@ -976,13 +976,25 @@ public class McMappingEngineService {
 	}
 
 	private boolean isSummaryRow(String formMode, String rowCode) {
-		if ("R22".equals(rowCode) || "R23".equals(rowCode) || "R24".equals(rowCode)) {
-			return true;
+		if (formMode == null || rowCode == null) {
+			return false;
 		}
-		if ("bankemployee".equals(formMode) && "R12".equals(rowCode)) {
-			return true;
+		switch (safeLower(formMode)) {
+		case "bankinformation":
+		case "bankconsumers":
+		case "complaints":
+		case "retailproducts":
+			return "R22".equals(rowCode);
+		case "bankemployee":
+		case "trainings":
+			return "R12".equals(rowCode);
+		case "additionalinformation":
+			return "R23".equals(rowCode);
+		case "islamicbanking":
+			return "R24".equals(rowCode);
+		default:
+			return false;
 		}
-		return "bankinformation".equals(formMode) && "R22".equals(rowCode);
 	}
 
 	private Map<String, String> loadDescriptionsForFormMode(String formMode) {

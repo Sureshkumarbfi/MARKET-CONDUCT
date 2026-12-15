@@ -402,6 +402,18 @@
 			display: block;
 		}
 
+		.picker-header-hint {
+			position: sticky;
+			top: 0;
+			z-index: 2;
+			background: #fff8f1;
+			color: #9a3412;
+			font-size: 11px;
+			font-weight: 700;
+			padding: 5px 10px;
+			border-bottom: 1px solid #fed7aa;
+		}
+
 		/* Period dropdown */
 		.period-picker-wrap {
 			position: relative;
@@ -778,16 +790,37 @@
 
 		function renderPickerList(dropdownEl, list, query, onSelect) {
 			const q = (query || '').trim().toLowerCase();
-			const filtered = list.filter(item => {
-				if (!q) return true;
-				return item.cellName.toLowerCase().includes(q)
-					|| (item.label && item.label.toLowerCase().includes(q));
-			}).slice(0, 80);
+			const totalItems = list.filter(item => item.isTotalRow);
+
+			let filtered;
+			let headerText;
+			if (!q) {
+				filtered = totalItems.length > 0 ? totalItems : list;
+				headerText = totalItems.length > 0
+					? `Total Row Fields (${filtered.length}) — type to search all rows`
+					: `All Fields (${filtered.length}) — type to filter`;
+			} else {
+				const rowNum = (code) => {
+					const m = String(code || '').match(/^R(\d+)_/i);
+					return m ? parseInt(m[1], 10) : 999;
+				};
+				filtered = list.filter(item => {
+					return item.cellName.toLowerCase().includes(q)
+						|| (item.rowCode && item.rowCode.toLowerCase().includes(q))
+						|| (item.label && item.label.toLowerCase().includes(q));
+				}).sort((a, b) => {
+					if (a.isTotalRow !== b.isTotalRow) return a.isTotalRow ? -1 : 1;
+					return rowNum(a.cellName) - rowNum(b.cellName);
+				}).slice(0, 250);
+				headerText = `Matching Cells Across All Rows (${filtered.length})`;
+			}
 
 			if (filtered.length === 0) {
-				dropdownEl.innerHTML = '<div class="picker-option text-muted">No matching fields found</div>';
+				dropdownEl.innerHTML = `<div class="picker-header-hint">${escHtml(headerText)}</div>`
+					+ '<div class="picker-option text-muted">No matching fields found</div>';
 			} else {
-				dropdownEl.innerHTML = filtered.map(item => {
+				dropdownEl.innerHTML = `<div class="picker-header-hint">${escHtml(headerText)}</div>`
+					+ filtered.map(item => {
 					const badge = item.isTotalRow ? ' <span class="badge badge-light border">Total</span>' : '';
 					const allocBadge = item.isDeptAllocated
 						? ` <span class="badge badge-warning">Dept: ${escHtml(item.deptAllocation)}</span>`
@@ -816,10 +849,11 @@
 			const dropdownEl = document.getElementById(dropdownId);
 			const modeEl = document.getElementById(modeSelectId);
 
-			function openAndFilter() {
+			function openAndFilter(overrideQuery) {
 				const mode = modeEl.value;
+				const q = overrideQuery !== undefined ? overrideQuery : searchEl.value;
 				loadCatalog(mode).then(list => {
-					renderPickerList(dropdownEl, list, searchEl.value, item => {
+					renderPickerList(dropdownEl, list, q, item => {
 						hiddenEl.value = item.cellName;
 						searchEl.value = item.label ? `${item.cellName} — ${item.label}` : item.cellName;
 						if (onSelectCallback) onSelectCallback(mode, item);
@@ -827,12 +861,25 @@
 				});
 			}
 
-			searchEl.addEventListener('focus', openAndFilter);
+			searchEl.addEventListener('focus', function () {
+				if (hiddenEl.value) {
+					searchEl.select();
+					openAndFilter('');
+				} else {
+					openAndFilter();
+				}
+			});
 			searchEl.addEventListener('input', function () {
 				if (hiddenEl.value && !searchEl.value.toUpperCase().startsWith(hiddenEl.value.toUpperCase())) {
 					hiddenEl.value = '';
 				}
 				openAndFilter();
+			});
+			modeEl.addEventListener('change', function () {
+				hiddenEl.value = '';
+				searchEl.value = '';
+				dropdownEl.style.display = 'none';
+				if (onSelectCallback) onSelectCallback(modeEl.value, null);
 			});
 			searchEl.addEventListener('blur', function () {
 				setTimeout(() => { dropdownEl.style.display = 'none'; }, 160);
