@@ -107,6 +107,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.bornfire.xbrl.entities.*;
 import com.bornfire.xbrl.entities.RT_MC_DATA_RECORD_REPO.RecordMetadataProjection;
 import com.bornfire.xbrl.services.AuditService;
+import com.bornfire.xbrl.services.DeptSignOffHelper;
 import com.bornfire.xbrl.services.McMappingEngineService;
 import com.bornfire.xbrl.services.McServiceAuditDateHelper;
 import com.bornfire.xbrl.services.McServiceAuditDateHelper.ResolvedDates;
@@ -3214,6 +3215,93 @@ public class RT_MC_NavigationController {
 			return com.lowagie.text.FontFactory.getFont(com.lowagie.text.FontFactory.HELVETICA, size, style);
 		}
 		
+		private boolean dsoHasAccess(HttpServletRequest req) {
+			if (req == null || req.getSession(false) == null) {
+				return false;
+			}
+			Object domainObj = req.getSession(false).getAttribute("DOMAINID");
+			return domainObj != null && String.valueOf(domainObj).contains("MC-MC_DeptSignOff");
+		}
+
+		// Builds department -> table numbers map (e.g. "RETAIL/SME" -> "2, 4, 7") using the 60s cache.
+		@SuppressWarnings("unchecked")
+		private Map<String, String> dsoGetDeptTableMap() {
+			Object[] c = mcsoDeptListCache;
+			if (c == null || System.currentTimeMillis() - (Long) c[0] >= MCSO_CACHE_MS) {
+				List<String[]> list = new ArrayList<String[]>();
+				for (String[] d : MCSO_DEPARTMENTS) {
+					list.add(d);
+				}
+				c = new Object[] { System.currentTimeMillis(), list };
+				mcsoDeptListCache = c;
+			}
+			Map<String, String> map = new LinkedHashMap<String, String>();
+			List<String[]> entries = (List<String[]>) c[1];
+			for (int i = 0; i < entries.size(); i++) {
+				String[] item = entries.get(i);
+				if (item != null && item.length >= 2 && item[0] != null) {
+					map.put(item[0].trim().toUpperCase(), item[1] == null ? "" : item[1].trim());
+				}
+			}
+			return map;
+		}
+
+		private ResponseEntity<Map<String, Object>> dsoErrorJson(HttpStatus status, String message) {
+			Map<String, Object> err = new LinkedHashMap<String, Object>();
+			err.put("success", false);
+			err.put("error", message);
+			err.put("rows", Collections.emptyList());
+			err.put("totalRecords", 0);
+			err.put("filteredRecords", 0);
+			err.put("page", 1);
+			err.put("size", 10);
+			err.put("totalPages", 1);
+			err.put("startRecord", 0);
+			err.put("endRecord", 0);
+			return ResponseEntity.status(status).body(err);
+		}
+
+		private ResponseEntity<byte[]> dsoDownloadError(HttpStatus status, String message) {
+			Map<String, Object> err = new LinkedHashMap<String, Object>();
+			err.put("success", false);
+			err.put("error", message);
+			byte[] body;
+			try {
+				body = new ObjectMapper().writeValueAsBytes(err);
+			} catch (Exception ex) {
+				body = ("{\"success\":false,\"error\":\"" + message.replace("\"", "'") + "\"}")
+						.getBytes(StandardCharsets.UTF_8);
+			}
+			HttpHeaders headers = new HttpHeaders();
+			headers.setContentType(MediaType.APPLICATION_JSON);
+			return new ResponseEntity<byte[]>(body, headers, status);
+		}
+
+		private List<Map<String, Object>> dsoLoadPeriodRows(Date reportDate, String timeperiod) {
+			String tp = (timeperiod == null || timeperiod.trim().isEmpty())
+					? "QUARTERLY"
+					: timeperiod.trim().toUpperCase();
+			if (!"QUARTERLY".equals(tp) && !"YEARLY".equals(tp) && !"ALL".equals(tp)) {
+				throw new IllegalArgumentException("Invalid time period. Expected QUARTERLY, YEARLY, or ALL.");
+			}
+
+			List<RT_MC_DEPARTMENT_SIGNOFF_ENTITY> found = new ArrayList<RT_MC_DEPARTMENT_SIGNOFF_ENTITY>();
+			if ("ALL".equals(tp)) {
+				found.addAll(mcSignOffRepo
+						.findByFormModeAndReportDateAndTimeperiodAndDelFlgOrderByDepartmentAscCheckerDatetimeDescIdDesc(
+								"ALL", reportDate, "QUARTERLY", "N"));
+				found.addAll(mcSignOffRepo
+						.findByFormModeAndReportDateAndTimeperiodAndDelFlgOrderByDepartmentAscCheckerDatetimeDescIdDesc(
+								"ALL", reportDate, "YEARLY", "N"));
+			} else {
+				found.addAll(mcSignOffRepo
+						.findByFormModeAndReportDateAndTimeperiodAndDelFlgOrderByDepartmentAscCheckerDatetimeDescIdDesc(
+								"ALL", reportDate, tp, "N"));
+			}
+
+			return DeptSignOffHelper.prepareDepartmentRows(found, dsoGetDeptTableMap());
+		}
+
 		@GetMapping("/DeptSignOffStatus")
 		public String deptSignOffStatusPage(Model md,
 		        @org.springframework.web.bind.annotation.SessionAttribute(name = "DOMAINID", required = false) String domainId) {
@@ -3222,13 +3310,17 @@ public class RT_MC_NavigationController {
 		                org.springframework.http.HttpStatus.FORBIDDEN);
 		    }
 		    String reportDate = null, timeperiod = null;
-		    Map<String, Object> latest = RT_MC_TABLE1_REPO.findLatestReportDateAndTimeperiod();
-		    if (latest != null && !latest.isEmpty()) {
-		        reportDate = (String) latest.get("REPORT_DATE_STRING");
-		        timeperiod = (String) latest.get("BRANCH_CODE");
+		    try {
+		        Map<String, Object> latest = RT_MC_TABLE1_REPO.findLatestReportDateAndTimeperiod();
+		        if (latest != null && !latest.isEmpty()) {
+		            reportDate = (String) latest.get("REPORT_DATE_STRING");
+		            timeperiod = (String) latest.get("BRANCH_CODE");
+		        }
+		    } catch (Exception ex) {
+		        logger.warn("Unable to read latest report date for DeptSignOffStatus, using fallback", ex);
 		    }
 		    if (reportDate == null || reportDate.isEmpty()) reportDate = "31-03-2026";   // same fallback as RT_MC_Reports
-		    if (timeperiod == null) timeperiod = "QUARTERLY";
+		    if (timeperiod == null || timeperiod.trim().isEmpty()) timeperiod = "QUARTERLY";
 		    md.addAttribute("REPORT_DATE", reportDate);
 		    md.addAttribute("timeperiod", timeperiod);
 		    return "DeptSignOffStatus";
@@ -3236,41 +3328,164 @@ public class RT_MC_NavigationController {
 
 		@GetMapping("/deptsignoff/list")
 		@org.springframework.web.bind.annotation.ResponseBody
-		public List<Map<String, Object>> dsoList(@RequestParam String reportDate,
-		        @RequestParam String timeperiod) throws java.text.ParseException {
-		    Date rd = new SimpleDateFormat("dd-MM-yyyy").parse(reportDate);
-		    List<Map<String, Object>> out = new ArrayList<>();
-		    int sno = 0;
-		    Set<String> seenDepts = new HashSet<>();                 // departments already added
-		    List<RT_MC_DEPARTMENT_SIGNOFF_ENTITY> found = new ArrayList<>();
-		    for (String tpKey : new String[] { "QUARTERLY", "YEARLY" }) {
-		        found.addAll(mcSignOffRepo
-		                .findByFormModeAndReportDateAndTimeperiodAndDelFlgOrderByDepartmentAscCheckerDatetimeDescIdDesc(
-		                        "ALL", rd, tpKey, "N"));
-		    }
-		    found.sort(java.util.Comparator
-		            .comparing((RT_MC_DEPARTMENT_SIGNOFF_ENTITY x) -> x.getDepartment() == null ? "" : x.getDepartment().trim().toUpperCase())
-		            .thenComparing(x -> x.getCheckerDatetime() == null ? new Date(0) : x.getCheckerDatetime(),
-		                    java.util.Comparator.reverseOrder())
-		            .thenComparing(x -> x.getId() == null ? BigDecimal.ZERO : x.getId(), java.util.Comparator.reverseOrder()));
-		    for (RT_MC_DEPARTMENT_SIGNOFF_ENTITY e : found) {
-		        // sorted by department, then newest first: the first row of a department is its last sign-off
-		        String deptKey = e.getDepartment() == null ? "" : e.getDepartment().trim().toUpperCase();
-		        if (!seenDepts.add(deptKey)) continue;               // older sign-off of the same department: skip
-		        Map<String, Object> m = new LinkedHashMap<>();
-		        m.put("sno", ++sno);
-		        m.put("department", e.getDepartment());
-		        m.put("dataPoints", e.getDataPoints());
-		        m.put("maker", mcsoNameAndId(e.getMakerName(), e.getEntryUser()));   // maker id is saved in ENTRY_USER
-		        m.put("makerDateTime", mcsoFmt(e.getMakerDatetime()));
-		        m.put("checker", e.getCheckerName());                                // already "Name (ID)"
-		        m.put("checkerDateTime", mcsoFmt(e.getCheckerDatetime()));
-		        m.put("deptHead", e.getDeptHeadName() == null ? "" : e.getDeptHeadName());
-		        m.put("deptHeadDateTime", mcsoFmt(e.getDeptHeadDatetime()));
-		        m.put("evidence", mcsoYesNo(e.getEvidenceUploaded()));
-		        out.add(m);
-		    }
-		    return out;
+		public ResponseEntity<Map<String, Object>> dsoList(
+				@RequestParam(value = "reportDate", required = false) String reportDate,
+				@RequestParam(value = "timeperiod", required = false, defaultValue = "QUARTERLY") String timeperiod,
+				@RequestParam(value = "page", required = false, defaultValue = "1") int page,
+				@RequestParam(value = "size", required = false, defaultValue = "10") int size,
+				@RequestParam(value = "search", required = false) String search,
+				@RequestParam(value = "department", required = false) String department,
+				@RequestParam(value = "tables", required = false) String tables,
+				@RequestParam(value = "dataPoints", required = false) String dataPoints,
+				@RequestParam(value = "makerDisplay", required = false) String makerDisplay,
+				@RequestParam(value = "checkerDisplay", required = false) String checkerDisplay,
+				@RequestParam(value = "deptHeadDisplay", required = false) String deptHeadDisplay,
+				@RequestParam(value = "evidence", required = false) String evidence,
+				@RequestParam(value = "sortCol", required = false) String sortCol,
+				@RequestParam(value = "sortDir", required = false) String sortDir,
+				HttpServletRequest req) {
+
+			if (!dsoHasAccess(req)) {
+				return dsoErrorJson(HttpStatus.FORBIDDEN, "Access denied or session expired. Please login again.");
+			}
+
+			try {
+				Date rd = DeptSignOffHelper.parseStrictDate(reportDate, "dd-MM-yyyy", "Report Date");
+				List<Map<String, Object>> allRows = dsoLoadPeriodRows(rd, timeperiod);
+				List<Map<String, Object>> filteredRows = DeptSignOffHelper.filterRows(
+						allRows, search, department, tables, dataPoints, makerDisplay,
+						checkerDisplay, deptHeadDisplay, evidence);
+				DeptSignOffHelper.sortRows(filteredRows, sortCol, sortDir);
+
+				Map<String, Object> paged = DeptSignOffHelper.paginateRows(filteredRows, page, size);
+
+				Map<String, Object> out = new LinkedHashMap<String, Object>();
+				out.put("success", true);
+				out.put("rows", paged.get("rows"));
+				out.put("totalRecords", allRows.size());
+				out.put("filteredRecords", paged.get("filteredRecords"));
+				out.put("page", paged.get("page"));
+				out.put("size", paged.get("size"));
+				out.put("totalPages", paged.get("totalPages"));
+				out.put("startRecord", paged.get("startRecord"));
+				out.put("endRecord", paged.get("endRecord"));
+				out.put("periodLabel", DeptSignOffHelper.buildQuarterLabel(rd, timeperiod));
+				return ResponseEntity.ok(out);
+			} catch (ParseException e) {
+				return dsoErrorJson(HttpStatus.BAD_REQUEST,
+						"Invalid report date. Please select a valid quarter-end date (dd-MM-yyyy).");
+			} catch (IllegalArgumentException e) {
+				return dsoErrorJson(HttpStatus.BAD_REQUEST, e.getMessage());
+			} catch (Exception e) {
+				logger.error("Failed to fetch Department Sign Off list for reportDate={} timeperiod={}",
+						reportDate, timeperiod, e);
+				return dsoErrorJson(HttpStatus.INTERNAL_SERVER_ERROR,
+						"Unable to load Department Sign Off records right now. Please try again.");
+			}
+		}
+
+		// Returns distinct values for a column filter dropdown, respecting all other active filters.
+		@GetMapping("/deptsignoff/distinct")
+		@org.springframework.web.bind.annotation.ResponseBody
+		public ResponseEntity<?> dsoDistinct(
+				@RequestParam(value = "targetColumn") String targetColumn,
+				@RequestParam(value = "reportDate", required = false) String reportDate,
+				@RequestParam(value = "timeperiod", required = false, defaultValue = "QUARTERLY") String timeperiod,
+				@RequestParam(value = "search", required = false) String search,
+				@RequestParam(value = "department", required = false) String department,
+				@RequestParam(value = "tables", required = false) String tables,
+				@RequestParam(value = "dataPoints", required = false) String dataPoints,
+				@RequestParam(value = "makerDisplay", required = false) String makerDisplay,
+				@RequestParam(value = "checkerDisplay", required = false) String checkerDisplay,
+				@RequestParam(value = "deptHeadDisplay", required = false) String deptHeadDisplay,
+				@RequestParam(value = "evidence", required = false) String evidence,
+				HttpServletRequest req) {
+
+			if (!dsoHasAccess(req)) {
+				return dsoErrorJson(HttpStatus.FORBIDDEN, "Access denied or session expired.");
+			}
+
+			try {
+				Date rd = DeptSignOffHelper.parseStrictDate(reportDate, "dd-MM-yyyy", "Report Date");
+				List<Map<String, Object>> allRows = dsoLoadPeriodRows(rd, timeperiod);
+
+				// Clear the target column's own filter so the user still sees all choices for that column.
+				String fDept = "department".equals(targetColumn) ? null : department;
+				String fTables = "tables".equals(targetColumn) ? null : tables;
+				String fDp = "dataPoints".equals(targetColumn) ? null : dataPoints;
+				String fMaker = "makerDisplay".equals(targetColumn) ? null : makerDisplay;
+				String fChecker = "checkerDisplay".equals(targetColumn) ? null : checkerDisplay;
+				String fHead = "deptHeadDisplay".equals(targetColumn) ? null : deptHeadDisplay;
+				String fEv = "evidence".equals(targetColumn) ? null : evidence;
+
+				List<Map<String, Object>> filtered = DeptSignOffHelper.filterRows(
+						allRows, search, fDept, fTables, fDp, fMaker, fChecker, fHead, fEv);
+				return ResponseEntity.ok(DeptSignOffHelper.getDistinctColumnValues(filtered, targetColumn));
+			} catch (ParseException e) {
+				return dsoErrorJson(HttpStatus.BAD_REQUEST, "Invalid report date.");
+			} catch (IllegalArgumentException e) {
+				return dsoErrorJson(HttpStatus.BAD_REQUEST, e.getMessage());
+			} catch (Exception e) {
+				logger.error("Failed to fetch distinct values for column {}", targetColumn, e);
+				return dsoErrorJson(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to load filter values.");
+			}
+		}
+
+		@GetMapping("/deptsignoff/download")
+		public ResponseEntity<byte[]> dsoDownload(
+				@RequestParam(value = "reportDate", required = false) String reportDate,
+				@RequestParam(value = "timeperiod", required = false, defaultValue = "QUARTERLY") String timeperiod,
+				@RequestParam(value = "search", required = false) String search,
+				@RequestParam(value = "department", required = false) String department,
+				@RequestParam(value = "tables", required = false) String tables,
+				@RequestParam(value = "dataPoints", required = false) String dataPoints,
+				@RequestParam(value = "makerDisplay", required = false) String makerDisplay,
+				@RequestParam(value = "checkerDisplay", required = false) String checkerDisplay,
+				@RequestParam(value = "deptHeadDisplay", required = false) String deptHeadDisplay,
+				@RequestParam(value = "evidence", required = false) String evidence,
+				@RequestParam(value = "sortCol", required = false) String sortCol,
+				@RequestParam(value = "sortDir", required = false) String sortDir,
+				HttpServletRequest req) {
+
+			if (!dsoHasAccess(req)) {
+				return dsoDownloadError(HttpStatus.FORBIDDEN,
+						"Access denied or session expired. Please login again.");
+			}
+
+			try {
+				Date rd = DeptSignOffHelper.parseStrictDate(reportDate, "dd-MM-yyyy", "Report Date");
+				List<Map<String, Object>> allRows = dsoLoadPeriodRows(rd, timeperiod);
+				List<Map<String, Object>> filteredRows = DeptSignOffHelper.filterRows(
+						allRows, search, department, tables, dataPoints, makerDisplay,
+						checkerDisplay, deptHeadDisplay, evidence);
+				DeptSignOffHelper.sortRows(filteredRows, sortCol, sortDir);
+
+				if (filteredRows.isEmpty()) {
+					return dsoDownloadError(HttpStatus.NOT_FOUND,
+							"No Department Sign Off records found to download for this quarter and filters.");
+				}
+
+				String periodLabel = DeptSignOffHelper.buildQuarterLabel(rd, timeperiod);
+				String fileTag = DeptSignOffHelper.buildQuarterFileTag(rd, timeperiod);
+				byte[] excelBytes = DeptSignOffHelper.buildExcel(periodLabel, filteredRows);
+
+				HttpHeaders headers = new HttpHeaders();
+				headers.add("Content-Type",
+						"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+				headers.add("Content-Disposition",
+						"attachment; filename=\"DeptSignOff_" + fileTag + ".xlsx\"");
+				return new ResponseEntity<byte[]>(excelBytes, headers, HttpStatus.OK);
+			} catch (ParseException e) {
+				return dsoDownloadError(HttpStatus.BAD_REQUEST,
+						"Invalid report date. Please select a valid quarter-end date (dd-MM-yyyy).");
+			} catch (IllegalArgumentException e) {
+				return dsoDownloadError(HttpStatus.BAD_REQUEST, e.getMessage());
+			} catch (Exception e) {
+				logger.error("Failed to download Department Sign Off Excel for reportDate={} timeperiod={}",
+						reportDate, timeperiod, e);
+				return dsoDownloadError(HttpStatus.INTERNAL_SERVER_ERROR,
+						"Unable to generate the Excel download right now.");
+			}
 		}
 
 		private static byte[] mcsoBuildPdf(String tableName, String periodLabel, boolean withChecker, List<McSoPdfRow> rows)
