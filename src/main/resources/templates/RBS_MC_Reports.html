@@ -2321,7 +2321,7 @@
 
 
 
-<title>RiskInsights - RBS Market Conduct Reports</title>
+<title>Market Conduct - RBS Market Conduct Reports</title>
 
 <body>
 
@@ -22466,6 +22466,41 @@
 
 				if (!window.MC_SPECIAL_ALLOC_MODE) return;
 
+				let specialDeptCfg1 = /*[[${deptreportlist}]]*/ null;
+				let specialDeptCfg2 = /*[[${deptreportlist2}]]*/ null;
+				if (Array.isArray(specialDeptCfg1) && specialDeptCfg1.length > 0) specialDeptCfg1 = specialDeptCfg1[0];
+				if (Array.isArray(specialDeptCfg2) && specialDeptCfg2.length > 0) specialDeptCfg2 = specialDeptCfg2[0];
+
+				function getAssignedDeptValue(cellName) {
+					if (!cellName) return '';
+					const clean = String(cellName).trim().toLowerCase();
+					const readFrom = (cfg) => {
+						if (!cfg || typeof cfg !== 'object') return '';
+						const k = Object.keys(cfg).find(key => key.trim().toLowerCase() === clean);
+						return (k && cfg[k] != null) ? String(cfg[k]).trim() : '';
+					};
+					return readFrom(specialDeptCfg1) || readFrom(specialDeptCfg2) || '';
+				}
+
+				function getSpecialTotalRowKey(mode) {
+					switch (String(mode || '').trim().toLowerCase()) {
+						case 'bankinformation':
+						case 'bankconsumers':
+						case 'complaints':
+						case 'retailproducts':
+							return 'R22';
+						case 'bankemployee':
+						case 'trainings':
+							return 'R12';
+						case 'additionalinformation':
+							return 'R23';
+						case 'islamicbanking':
+							return 'R24';
+						default:
+							return '';
+					}
+				}
+
 				if (window.jQuery) {
 					$('#editRecordModal').on('show.bs.modal', function (e) {
 						if (window.MC_SPECIAL_ALLOC_MODE) {
@@ -22475,6 +22510,9 @@
 				}
 
 				function renderSpecialAllocInline() {
+					const activeMode = getSpecialAllocFormMode();
+					const totalRowKey = getSpecialTotalRowKey(activeMode);
+
 					document.querySelectorAll('.text-right.ml-auto').forEach(toolbar => {
 						const btnGroup = toolbar.querySelector('div');
 						if (!btnGroup || btnGroup.querySelector('.special-alloc-submit-btn')) return;
@@ -22540,6 +22578,30 @@
 											colKeyByIndex[idx] = m[2];
 										}
 										lastCellByIndex[idx] = raw;
+
+										if (totalRowKey && m[1] === totalRowKey) {
+											const assignedDept = getAssignedDeptValue(raw);
+											const isMapped = window.isCellMappedTarget && window.isCellMappedTarget(raw);
+											let displayText = '';
+											if (assignedDept && assignedDept !== '-') {
+												displayText = assignedDept;
+											} else if (isMapped) {
+												displayText = 'Mapped Rule';
+											}
+											inp.value = displayText;
+											inp.readOnly = true;
+											inp.style.fontWeight = '600';
+											inp.title = displayText
+												? `Assigned Dept / Rule (${raw}): ${displayText}`
+												: `No department assigned (${raw})`;
+											if (displayText === 'Mapped Rule') {
+												inp.style.color = '#c25100';
+											} else if (displayText.toLowerCase().includes('not applicable') || displayText.toLowerCase() === 'na') {
+												inp.style.color = '#6c757d';
+											} else {
+												inp.style.color = '#1f2937';
+											}
+										}
 									}
 								}
 							});

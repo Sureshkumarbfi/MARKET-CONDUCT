@@ -2528,13 +2528,6 @@ public class RT_MC_NavigationController {
 		} else if ("YEARLY".equalsIgnoreCase(timeperiod)) {
 			boolean isQuarterlyTarget = false;
 			missing.addAll(getMissingPastQuarters(targetDate, 4, formatter, isQuarterlyTarget));
-
-			LocalDate lastYearDate = targetDate.minusYears(1).with(TemporalAdjusters.lastDayOfMonth());
-			String lastYearString = lastYearDate.format(formatter);
-
-			if (!verifyDataAvailability(lastYearString, "YEARLY")) {
-				missing.add("Yearly Report for " + lastYearDate.getYear() + " (" + lastYearString + ")");
-			}
 		}
 		return missing;
 	}
