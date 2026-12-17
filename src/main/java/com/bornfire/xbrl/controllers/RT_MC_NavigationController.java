@@ -3163,26 +3163,7 @@ public class RT_MC_NavigationController {
 					}
 				}
 
-				McSoPdfRow r = new McSoPdfRow();
-				r.department = dept;
-				r.dataPoints = String.valueOf(dataPoints);
-				r.maker = mcsoNameNlId(makerName, makerId);
-				r.makerDateTime = mcsoFmt(makerTime);
-				r.checker = mcsoNameNlId(checkerName, user);
-				r.checkerDateTime = mcsoFmt(now);
-				r.deptHead = isDeptHead ? mcsoNameNlId(checkerName, user) : "";
-				r.deptHeadDateTime = mcsoFmt(e.getDeptHeadDatetime());
-				r.evidence = mcsoYesNo(evidence);
-				List<McSoPdfRow> pdfRows = new ArrayList<>();
-				pdfRows.add(r);
-
-				byte[] pdf = mcsoBuildPdf(dept, mcsoPeriodLabel(reportDate, timeperiod), true, pdfRows);
-
-				HttpHeaders headers = new HttpHeaders();
-				headers.add("Content-Type", "application/pdf");
-				headers.add("Content-Disposition", "attachment; filename=\"DeptSignOff_"
-						+ dept.replaceAll("[^A-Za-z0-9]+", "_") + "_" + reportDateStr + "_" + timeperiod + ".pdf\"");
-				return ResponseEntity.ok().headers(headers).body(pdf);
+				return ResponseEntity.ok().build();
 			} catch (Exception ex) {
 				ex.printStackTrace();
 				return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();

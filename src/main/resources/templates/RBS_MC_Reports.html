@@ -24772,18 +24772,12 @@
 							const m = /filename="?([^";]+)"?/.exec(cd);
 							return r.blob().then(function (blob) { return { blob: blob, name: m ? m[1] : 'SignOff.pdf' }; });
 						}
-						if (r.status === 409) throw new Error('Sign off is not possible right now: every cell of this table must be verified.');
+						if (r.status === 409) throw new Error('Sign off is not possible right now');
 						if (r.status === 400) throw new Error('Select Yes or No for Evidence Uploaded.');
 						if (r.status === 403) throw new Error('Sign off is not available for this login / department.');
 						throw new Error('Sign off failed.');
 					})
 					.then(function (f) {
-						const a = document.createElement('a');
-						a.href = URL.createObjectURL(f.blob);
-						a.download = f.name;
-						document.body.appendChild(a);
-						a.click();
-						document.body.removeChild(a);
 						$('#mcSignOffModal').modal('hide');
 						refreshButton();
 						if (window.mcSignOffCheckLock) window.mcSignOffCheckLock();   // lock the cells straight away, no reload
