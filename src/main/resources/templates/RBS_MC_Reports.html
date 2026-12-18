@@ -2699,8 +2699,10 @@
 											data leakage, unauthorized access to digital wallets for data
 											theft, etc.) that have impacted consumers as of the specified
 											time period</th>
-										<th>Total number of penetration and cyber-attack
-											simulation testing conducted during the specified time period</th>
+										<th th:if="${timeperiod != 'YEARLY'}">Total number of penetration and cyber-attack
+	                                        simulation testing conducted in the last 4 quarters</th>
+                                        <th th:if="${timeperiod == 'YEARLY'}">Total number of penetration and cyber-attack
+	                                        simulation testing conducted during the specified time period</th>
 
 										<th>Total Number of Authorised Agents and outsourcing
 											service providers (including services or systems outsourced to
@@ -3231,7 +3233,9 @@
 											Loan Scheme during the specified time period</th>
 										<th>Value of financial loss suffered by Consumers due to
 											fraud during the specified time period (AED (000's))</th>
-										<th>Number of new consumer onboarded during the specified
+										<th th:if="${timeperiod!='YEARLY'}"> Number of new consumers onboarded in the previous quarter 
+										    who become delinquent and were cured during this quarter</th>
+										<th th:if="${timeperiod=='YEARLY'}">Number of new consumer onboarded during the specified
 											time period, who became delinquent and cured within 90 days</th>
 										<th>Number of new Consumers who have received balloon
 											payment options by the Bank</th>
@@ -3261,7 +3265,9 @@
 											without signed acknowledgement of the receipt of Key Facts
 											Statement</th>
 										<th>Number of consumers at the start of the period</th>
-										<th>Number of new Consumers onboarded by the Bank during
+										<th th:if="${timeperiod!='YEARLY'}"> Number of new Consumers onboarded by the LFI 
+										    in the revolving last 4 quarters</th>
+										<th th:if="${timeperiod=='YEARLY'}"> Number of new Consumers onboarded by the Bank during
 											the specified time period</th>
 										<th>Number of contactable Consumers receiving debt
 											counselling services during the specified time period</th>
@@ -8805,7 +8811,8 @@
 											no liability letters within 7 days of request</th>
 										<th>Total Number of requests received from consumers for
 											liability and no liability letters</th>
-										<th>Number of restructuring and rescheduling requests by
+										<th th:if="${timeperiod!='YEARLY'}">Number of restructuring and rescheduling requests by new Consumers onboarded by the Bank in the revolving last 4 quarter</th>
+										<th th:if="${timeperiod=='YEARLY'}">Number of restructuring and rescheduling requests by
 											new consumers onboarded by the Bank during the specified time
 											period</th>
 										<th>Total number of instances of delay in fund transfers
