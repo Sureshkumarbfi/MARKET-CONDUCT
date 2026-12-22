@@ -1429,9 +1429,10 @@ public class RT_MC_NavigationController {
 			@RequestParam(value = "files", required = false) MultipartFile[] files, HttpServletRequest req) {
 
 		try {
-			// department signed off: USR-C cannot change any cell until Admin / Manager revokes or reverts a cell
-			if (!mcsoIsExecAction(req, execRole, source) && mcsoIsLocked(req, reportDateStr, timeperiod)
-			        && !mcsoOpenCells(req, reportDateStr, timeperiod).contains(cellName)) {
+			if (!mcsoIsExecAction(req, execRole, source)
+			        && ((mcsoIsLocked(req, reportDateStr, timeperiod)
+			                && !mcsoOpenCells(req, reportDateStr, timeperiod).contains(cellName))
+			            || (mcsoIsAdmin(req) && mcsoSignedOffCells(reportDateStr, timeperiod).contains(cellName)))) {
 				return ResponseEntity.status(HttpStatus.LOCKED)
 						.body("Department already signed off. Ask Admin / Manager to revoke or revert a cell.");
 			}
@@ -1963,6 +1964,7 @@ public class RT_MC_NavigationController {
 					}
 
 					if (isTotalCell) {
+						if (!verifyFlg.isEmpty()) flags.put(cellName + "#CHK", verifyFlg);
 						if ("N".equals(croFlg) || "N".equals(ccoFlg) || "N".equals(verifyFlg)) {
 							flags.put(cellName, "N");
 						} else if ("MR".equals(verifyFlg)) {
@@ -2649,6 +2651,32 @@ public class RT_MC_NavigationController {
 		    }
 		    return false;
 		}
+		/** Admin logins (maker / checker). */
+		private boolean mcsoIsAdmin(HttpServletRequest req) {
+		    String role = (String) req.getSession().getAttribute("ROLEID");
+		    return "ADM-M".equalsIgnoreCase(role) || "ADM-C".equalsIgnoreCase(role);
+		}
+
+		/** Cells of every department signed off for this report date + period.
+		 *  Admin stays locked on all of them, even a cell a manager reverted (only USR-C can edit those). */
+		private Set<String> mcsoSignedOffCells(String reportDateStr, String timeperiod) throws java.text.ParseException {
+		    Set<String> locked = new LinkedHashSet<>();
+		    if (reportDateStr == null || reportDateStr.trim().isEmpty() || timeperiod == null) return locked;
+		    String tp = timeperiod.trim().toUpperCase();
+		    Date rd = new SimpleDateFormat("dd-MM-yyyy").parse(reportDateStr);
+
+		    Set<String> depts = new LinkedHashSet<>();
+		    for (RT_MC_DEPARTMENT_SIGNOFF_ENTITY s :
+		            mcSignOffRepo.findByFormModeAndReportDateAndTimeperiodAndDelFlgOrderBySnoAsc("ALL", rd, tp, "N")) {
+		        if (s.getDepartment() != null && !s.getDepartment().trim().isEmpty()) depts.add(s.getDepartment().trim());
+		    }
+		    for (String dept : depts) {
+		        for (Map.Entry<String, Set<String>> e : mcsoDeptCells(dept).entrySet()) {
+		            locked.addAll(e.getValue());
+		        }
+		    }
+		    return locked;
+		}
 
 		/** Saved cells of the user's department that are not verified = revoked / reverted by Admin / Manager. */
 		private Set<String> mcsoOpenCells(HttpServletRequest req, String reportDateStr, String timeperiod) {
@@ -2816,7 +2844,6 @@ public class RT_MC_NavigationController {
 			int done = 0, total = 0;
 			List<String> missing = new ArrayList<>();
 			for (String c : unique) {
-				if (!verify.containsKey(c)) continue;      // no saved entry = nobody filled it, nothing to verify
 				total++;
 				if ("Y".equals(verify.get(c))) done++;
 				else if (missing.size() < 15) missing.add(c);
@@ -3018,6 +3045,13 @@ public class RT_MC_NavigationController {
 		public ResponseEntity<Map<String, Object>> mcsoLock(@RequestParam("reportDate") String reportDateStr,
 		        @RequestParam("timeperiod") String timeperiod, HttpServletRequest req) throws java.text.ParseException {
 		    Map<String, Object> out = new LinkedHashMap<>();
+		    if (mcsoIsAdmin(req)) {
+		        Set<String> cells = mcsoSignedOffCells(reportDateStr, timeperiod);
+		        out.put("locked", !cells.isEmpty());
+		        out.put("openCells", new ArrayList<String>());
+		        out.put("lockedCells", new ArrayList<String>(cells));
+		        return ResponseEntity.ok(out);
+		    }
 		    boolean locked = mcsoIsLocked(req, reportDateStr, timeperiod);
 		    out.put("locked", locked);
 		    out.put("openCells", locked ? new ArrayList<String>(mcsoOpenCells(req, reportDateStr, timeperiod)) : new ArrayList<String>());
@@ -3143,8 +3177,8 @@ public class RT_MC_NavigationController {
 					e.setDataPoints(dataPoints);
 				e.setMakerName(makerName);
 				e.setMakerDatetime(makerTime);
-				e.setEntryUser(makerId != null ? makerId : user);          // data-entry maker id
-				e.setEntryTime(makerTime != null ? makerTime : now);       // data-entry time
+				e.setEntryUser(makerId != null ? makerId : "-");                    // data-entry maker id
+				e.setEntryTime(makerTime != null ? makerTime : now);                // data-entry time
 				e.setCheckerName(mcsoNameAndId(checkerName, user));
 				e.setCheckerDatetime(now);
 				e.setDeptHeadName(isDeptHead ? mcsoNameAndId(checkerName, user) : null);

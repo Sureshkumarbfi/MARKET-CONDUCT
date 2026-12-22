@@ -22972,6 +22972,9 @@
 							} else if (input.dataset.isTotalCell === "true") {
 								const croF = readFlag(cellName + '#CRO');
 								const ccoF = readFlag(cellName + '#CCO');
+								const chkF = readFlag(cellName + '#CHK');
+								const execRevertCheckerVerified = (croF === 'N' || ccoF === 'N') && chkF === 'Y'
+								        && !isCRO && !isCCO && !isManager;
 								if (input.dataset.autoTotal === "true" && input._childInputs && input._childInputs.length > 0) {
 									const kidHasValue = input._childInputs.some(ci => ((ci.value !== undefined ? ci.value : ci.innerText) || '').trim() !== '');
 									if (!kidHasValue && !croF && !ccoF && !flag) {
@@ -22987,6 +22990,9 @@
 										input.title = "Pending CRO/CCO Verification";
 										applyStyle('#ffc107', '#ffc107', '#212529');
 									}
+								} else if (execRevertCheckerVerified) {
+									input.title = "Verified by Checker. CRO/CCO re-verification pending";
+									applyStyle('#5cb85c', '#4cae4c', '#ffffff');
 								} else if (croF === 'N' || ccoF === 'N' || flag === 'N') {
 									input.title = flag === 'N' && !croF && !ccoF ? "Reverted by Checker" : "Reverted by CRO/CCO";
 									applyStyle('#d9534f', '#d43f3a', '#ffffff');
@@ -24607,11 +24613,13 @@
 			`;
 			document.head.appendChild(lockStyle);
 
-			let soLocked = false, soOpenCells = [], soCurrentCell = null;
+			let soLocked = false, soOpenCells = [], soLockedCells = null, soCurrentCell = null;
 
 			function soApplyLock() {
 			  const open = soCurrentCell !== null && soOpenCells.indexOf(soCurrentCell) !== -1;
-			  document.body.classList.toggle('mc-so-locked', soLocked && !open);
+			  const inScope = soLockedCells === null
+			      || (soCurrentCell !== null && soLockedCells.indexOf(soCurrentCell) !== -1);
+			  document.body.classList.toggle('mc-so-locked', soLocked && inScope && !open);
 			}
 
 			window.mcSignOffCheckLock = function () {
@@ -24621,6 +24629,7 @@
 			      if (!d) return;
 			      soLocked = !!d.locked;
 			      soOpenCells = d.openCells || [];
+			      soLockedCells = d.lockedCells || null;   // null = USR-C (old behaviour)
 			      soApplyLock();
 			    })
 			    .catch(function () { });   // the server still rejects any save while locked

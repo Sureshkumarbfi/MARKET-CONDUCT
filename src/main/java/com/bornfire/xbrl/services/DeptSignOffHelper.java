@@ -196,7 +196,8 @@ public final class DeptSignOffHelper {
 			String tables = resolveTablesForDepartment(deptName, e.getTablesName(), deptTableMap);
 			int dataPoints = e.getDataPoints() == null ? 0 : e.getDataPoints().intValue();
 
-			String makerName = buildNameAndId(e.getMakerName(), e.getEntryUser());
+			String makerName    = (e.getMakerName() == null || e.getMakerName().trim().isEmpty())
+			        ? "" : buildNameAndId(e.getMakerName(), e.getEntryUser());  
 			String makerDisplay = joinNameAndDateTime(makerName, e.getMakerDatetime());
 
 			String checkerName = e.getCheckerName() == null ? "" : e.getCheckerName().trim();
