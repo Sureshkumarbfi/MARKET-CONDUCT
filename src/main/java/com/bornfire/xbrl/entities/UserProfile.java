@@ -30,6 +30,7 @@ public class UserProfile implements UserDetails {
 	private String bank_name;
 	private String branch_code;
 	private String branch_name;
+	private String application;
 	
 	@Column(name = "emp_id")
 	private String empid;
@@ -129,6 +130,13 @@ public class UserProfile implements UserDetails {
 
 	public void setBranch_name(String branch_name) {
 		this.branch_name = branch_name;
+	}
+	public String getApplication() {
+	    return application;
+	}
+
+	public void setApplication(String application) {
+	    this.application = application;
 	}
 
 	public String getEmpid() {

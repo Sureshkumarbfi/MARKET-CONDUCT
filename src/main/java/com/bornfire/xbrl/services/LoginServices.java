@@ -412,6 +412,11 @@ public class LoginServices {
 	        if (userProfile.getDepartment() != null) {
 	            user.setDepartment(userProfile.getDepartment());
 	        }
+	        
+	        // Update application if provided
+	        if (userProfile.getApplication() != null) {
+	            user.setApplication(userProfile.getApplication());
+	        }
 
 	        // Update role if provided
 	        if (userProfile.getRole_id() != null) {

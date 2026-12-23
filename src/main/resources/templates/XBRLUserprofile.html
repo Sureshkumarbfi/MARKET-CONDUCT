@@ -222,6 +222,11 @@
 			font-size: 12px !important;
 			width: 100%;
 		}
+		
+		#usertable {
+	        table-layout: fixed;
+	        width: 100% !important;
+        }
 
 		#usertable thead th {
 			background-color: var(--table-header-blue, #FF7B00) !important;
@@ -642,8 +647,27 @@ document.addEventListener("DOMContentLoaded", function() {
         });
         updateSelection();
     }
+    
+    (function () {                                    // was: document.addEventListener("DOMContentLoaded", function () {
+        const appHidden = document.getElementById('applicationHidden');
+        const appBoxes  = document.querySelectorAll('.app-checkbox');
+        if (!appHidden) return;
+
+        function updateApplication() {
+            const selected = [];
+            appBoxes.forEach(cb => { if (cb.checked) selected.push(cb.value); });
+            appHidden.value = selected.join(',');
+        }
+        appBoxes.forEach(cb => cb.addEventListener('change', updateApplication));
+
+        if (appHidden.value) {
+            const existing = appHidden.value.split(',');
+            appBoxes.forEach(cb => { cb.checked = existing.includes(cb.value); });
+        }
+    })();
 });
 </script>
+
 </head>
 
 <body>
@@ -688,11 +712,12 @@ document.addEventListener("DOMContentLoaded", function() {
 					<table class="table refund-table align-middle mb-0" id="usertable" style="width:100%">
 						<thead>
 							<tr>
-								<th style="text-align:left;">USER ID</th>
-								<th style="text-align:left;">USER NAME</th>
-								<th style="text-align:left;">EMP ID</th>
-								<th style="text-align:left;">BRANCH NAME</th>
-								<th style="text-align:left;">STATUS</th>
+								<th style="text-align:left; width:10">USER ID</th>
+								<th style="text-align:left; width:12">USER NAME</th>
+								<th style="text-align:left; width:14">EMP ID</th>
+								<th style="text-align:left; width:16">BRANCH NAME</th>
+								<th style="text-align:left; width:16%;">APPLICATION</th>
+								<th style="text-align:left; width:10">STATUS</th>
 								<th>ACTION</th>
 							</tr>
 						</thead>
@@ -702,6 +727,7 @@ document.addEventListener("DOMContentLoaded", function() {
 								<td th:text="${up.username}"></td>
 								<td th:text="${up.empid}"></td>
 								<td th:text="${up.branch_name}"></td>
+								<td th:text="${up.application != null ? #strings.replace(up.application, ',', ', ') : ''}"></td>
 								<td>
 									<span th:if="${up.entity_flg == 'Y'}"
 										class="text-success font-weight-bold">Verified</span>
@@ -797,6 +823,23 @@ document.addEventListener("DOMContentLoaded", function() {
 									class="form-control form-control-sm" readonly>
 							</div>
 						</div>
+						<!-- Application -->
+                        <div class="row formline">
+	                      <label class="col-sm-2">Application</label>
+	                       <div class="col-sm-3">
+		                      <input type="hidden" th:field="*{application}" id="applicationHidden" />
+		                      <div class="form-check form-check-inline">
+			                      <input class="form-check-input app-checkbox" type="checkbox" id="app_risk" value="Risk"
+				                  th:disabled="${formmode == 'view' || formmode == 'verify'}">
+			                      <label class="form-check-label" for="app_risk">Risk</label>
+		                      </div>
+		                      <div class="form-check form-check-inline">
+			                      <input class="form-check-input app-checkbox" type="checkbox" id="app_mc" value="Market Conduct"
+				                  th:disabled="${formmode == 'view' || formmode == 'verify'}">
+			                      <label class="form-check-label" for="app_mc">Market Conduct</label>
+	  	                     </div>
+	                      </div>
+                        </div>
 
 						<!-- Row 4 -->
 						<div class="row formline">
