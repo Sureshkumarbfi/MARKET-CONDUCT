@@ -20450,9 +20450,12 @@
 					const isTotalCell = input.dataset.isTotalCell === "true";
 					const isMappedRule = input.dataset.mappedRule === "true" || isCellMappedRule(fieldName);
 					const isNaCellOnTotal = isTotalCell && isCellConfiguredNA(input) && !isAutoTotal;
+					const isAllocatedAny = isCellAllocatedToDepartment(input) || isCellNameAllocatedToDepartment(fieldName);
+					const isExplicitNA = isTotalCell ? isNaCellOnTotal : isCellConfiguredNA(input);
 					const isUserAllowedDept = isAllowed(ptReportData1, fieldName) || isAllowed(ptReportData2, fieldName);
 					const canAccessViaChild = !isAllocatedTotal && isAutoTotal && hasAuthorizedChild;
-					const isAuthorized = isManager || (!isNaCellOnTotal && isTotalCell && (isCRO || isCCO)) || isUserAllowedDept || canAccessViaChild;
+					const canAccessUnallocatedMapped = !isAllocatedAny && isMappedRule && !isExplicitNA;
+					const isAuthorized = isManager || (!isNaCellOnTotal && isTotalCell && (isCRO || isCCO)) || isUserAllowedDept || canAccessViaChild || canAccessUnallocatedMapped;
 
 					if (isAuthorized) {
 						if (isAutoTotal || isMappedRule) {
@@ -21671,11 +21674,16 @@
 							let cellHasAuth = false;
 							inputsInCell.forEach(input => {
 								const fieldName = input.getAttribute('data-cellname') || input.name || input.id;
+								const isTotal = input.dataset.isTotalCell === "true";
 								const isAutoTotal = input.dataset.autoTotal === "true";
-								const isAllocatedTotal = input.dataset.deptAllocated === "true" || (input.dataset.isTotalCell === "true" && (isCellAllocatedToDepartment(input) || isCellNameAllocatedToDepartment(fieldName)));
+								const isAllocatedTotal = input.dataset.deptAllocated === "true" || (isTotal && (isCellAllocatedToDepartment(input) || isCellNameAllocatedToDepartment(fieldName)));
+								const isMappedRule = input.dataset.mappedRule === "true" || isCellMappedRule(fieldName);
+								const isAllocatedAny = isCellAllocatedToDepartment(input) || isCellNameAllocatedToDepartment(fieldName);
+								const isExplicitNA = isTotal ? (isCellConfiguredNA(input) && !isAutoTotal) : isCellConfiguredNA(input);
 								const isUserAllowedDept = isAllowed(ptReportData1, fieldName) || isAllowed(ptReportData2, fieldName);
 								const canAccessViaChild = !isAllocatedTotal && isAutoTotal && (input._childInputs && input._childInputs.some(ci => isAllowed(ptReportData1, ci.getAttribute('data-cellname') || ci.name || ci.id) || isAllowed(ptReportData2, ci.getAttribute('data-cellname') || ci.name || ci.id)));
-								const isAuthorized = isManager || (input.dataset.isTotalCell === "true" && (isCRO || isCCO)) || isUserAllowedDept || canAccessViaChild;
+								const canAccessUnallocatedMapped = !isAllocatedAny && isMappedRule && !isExplicitNA;
+								const isAuthorized = isManager || (!isExplicitNA && isTotal && (isCRO || isCCO)) || isUserAllowedDept || canAccessViaChild || canAccessUnallocatedMapped;
 								if (isAuthorized) {
 									cellHasAuth = true;
 									// console.warn(`KEEPING COLUMN ${info.startCol} ALIVE: Department is authorized for field [${fieldName}]`);
