@@ -22394,6 +22394,8 @@
 				if (window.jQuery) {
 					$('#editRecordModal').on('shown.bs.modal', function () {
 						if (window.MC_DEPT_VALIDATION_MODE || !currentEditingInput) return;
+						// MGR users only review values in Manager View, so skip the data-entry instruction popup there
+						if (roleId && roleId.trim().toUpperCase() === 'MGR' && currentTable === 'manager') return;
 						const rawCell = (currentEditingInput.getAttribute
 							? (currentEditingInput.getAttribute('data-cellname') || currentEditingInput.name || currentEditingInput.id)
 							: (currentEditingInput.name || currentEditingInput.id)) || '';
