@@ -3439,20 +3439,74 @@ public class RT_MC_NavigationController {
 			}
 		}
 
+		@org.springframework.beans.factory.annotation.Value("${output.exportpathtemp}")
+		private String dsoTemplateDir;
+
+		/** Every department as {name, table numbers, data points}, reading each table only once. */
+		private List<String[]> dsoDepartmentsForExcel() {
+			Map<String, String> names = new LinkedHashMap<String, String>();
+			Map<String, Set<Integer>> tableNos = new LinkedHashMap<String, Set<Integer>>();
+			Map<String, Set<String>> points = new LinkedHashMap<String, Set<String>>(); // "tableNo:column"
+			Set<String> allPoints = new LinkedHashSet<String>(); // columns assigned to "all"
+
+			for (int i = 0; i < MCSO_FORM_MODES.length; i++) {
+				Set<String> dbTables = new LinkedHashSet<String>();
+				dbTables.add(rT_MC_TABLE_Service.getMainTableName(MCSO_FORM_MODES[i], "R7_X"));
+				dbTables.add(rT_MC_TABLE_Service.getMainTableName(MCSO_FORM_MODES[i], "R99_X"));
+
+				for (String t : dbTables) {
+					if (t == null || t.trim().isEmpty()) continue;
+					List<Map<String, Object>> rows;
+					try {
+						rows = jdbcTemplate.queryForList("SELECT * FROM " + t + " WHERE BRANCH_CODE = 'DEPT'");
+					} catch (Exception ex) {
+						logger.warn("Unable to read department columns from {}", t, ex);
+						continue;
+					}
+					if (rows.isEmpty()) continue;
+
+					for (Map.Entry<String, Object> c : rows.get(0).entrySet()) {
+						String col = c.getKey().toUpperCase();
+						if (!col.matches("R\\d+_.*") || c.getValue() == null) continue;
+						if (col.endsWith("_BANK") || col.endsWith("_PRODUCT") || col.endsWith("_EMP_TYPE")
+								|| col.endsWith("_SR_NO") || col.endsWith("_ASES_CLASS")) continue;
+
+						String point = i + ":" + col.replaceFirst("^R\\d+_", "");
+						for (String d : c.getValue().toString().split(",")) {
+							String dept = d.trim();
+							if (dept.isEmpty()) continue;
+							if ("all".equalsIgnoreCase(dept)) {
+								if (MCSO_INCLUDE_ALL_COLUMNS) allPoints.add(point);
+								continue;
+							}
+							String key = dept.toUpperCase();
+							if (!names.containsKey(key)) {
+								names.put(key, dept);
+								tableNos.put(key, new java.util.TreeSet<Integer>());
+								points.put(key, new LinkedHashSet<String>());
+							}
+							tableNos.get(key).add(i + 1);
+							points.get(key).add(point);
+						}
+					}
+				}
+			}
+
+			List<String[]> out = new ArrayList<String[]>();
+			for (String key : names.keySet()) {
+				java.util.StringJoiner nos = new java.util.StringJoiner(", ");
+				for (Integer n : tableNos.get(key)) nos.add(String.valueOf(n));
+				Set<String> all = new LinkedHashSet<String>(points.get(key));
+				all.addAll(allPoints);
+				out.add(new String[] { names.get(key), nos.toString(), String.valueOf(all.size()) });
+			}
+			return out;
+		}
+
 		@GetMapping("/deptsignoff/download")
 		public ResponseEntity<byte[]> dsoDownload(
 				@RequestParam(value = "reportDate", required = false) String reportDate,
 				@RequestParam(value = "timeperiod", required = false, defaultValue = "QUARTERLY") String timeperiod,
-				@RequestParam(value = "search", required = false) String search,
-				@RequestParam(value = "department", required = false) String department,
-				@RequestParam(value = "tables", required = false) String tables,
-				@RequestParam(value = "dataPoints", required = false) String dataPoints,
-				@RequestParam(value = "makerDisplay", required = false) String makerDisplay,
-				@RequestParam(value = "checkerDisplay", required = false) String checkerDisplay,
-				@RequestParam(value = "deptHeadDisplay", required = false) String deptHeadDisplay,
-				@RequestParam(value = "evidence", required = false) String evidence,
-				@RequestParam(value = "sortCol", required = false) String sortCol,
-				@RequestParam(value = "sortDir", required = false) String sortDir,
 				HttpServletRequest req) {
 
 			if (!dsoHasAccess(req)) {
@@ -3462,26 +3516,31 @@ public class RT_MC_NavigationController {
 
 			try {
 				Date rd = DeptSignOffHelper.parseStrictDate(reportDate, "dd-MM-yyyy", "Report Date");
-				List<Map<String, Object>> allRows = dsoLoadPeriodRows(rd, timeperiod);
-				List<Map<String, Object>> filteredRows = DeptSignOffHelper.filterRows(
-						allRows, search, department, tables, dataPoints, makerDisplay,
-						checkerDisplay, deptHeadDisplay, evidence);
-				DeptSignOffHelper.sortRows(filteredRows, sortCol, sortDir);
 
-				if (filteredRows.isEmpty()) {
+				// read the department tables once, and cache the list so the rows below do not read them again
+				List<String[]> departments = dsoDepartmentsForExcel();
+				mcsoDeptListCache = new Object[] { System.currentTimeMillis(), departments };
+
+				// only the selected quarter or year: screen search, column filters and sort are not used
+				List<Map<String, Object>> signed = dsoLoadPeriodRows(rd, timeperiod);
+				if (signed.isEmpty()) {
 					return dsoDownloadError(HttpStatus.NOT_FOUND,
-							"No Department Sign Off records found to download for this quarter and filters.");
+							"No Department Sign Off records found for this period.");
 				}
 
-				String periodLabel = DeptSignOffHelper.buildQuarterLabel(rd, timeperiod);
-				String fileTag = DeptSignOffHelper.buildQuarterFileTag(rd, timeperiod);
-				byte[] excelBytes = DeptSignOffHelper.buildExcel(periodLabel, filteredRows);
+				Object userName = req.getSession().getAttribute("USERNAME");
+				Object userId = req.getSession().getAttribute("USERID");
+				String generatedBy = (userName == null ? "" : userName + ", ") + userId;
+
+				java.nio.file.Path template = java.nio.file.Paths.get(dsoTemplateDir, "Sign Off v1.xlsx");
+				byte[] excelBytes = com.bornfire.xbrl.services.DeptSignOffExcel.build(
+						template, rd, timeperiod, generatedBy, departments, signed);
 
 				HttpHeaders headers = new HttpHeaders();
 				headers.add("Content-Type",
 						"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-				headers.add("Content-Disposition",
-						"attachment; filename=\"DeptSignOff_" + fileTag + ".xlsx\"");
+				headers.add("Content-Disposition", "attachment; filename=\"DeptSignOff_"
+						+ DeptSignOffHelper.buildQuarterFileTag(rd, timeperiod) + ".xlsx\"");
 				return new ResponseEntity<byte[]>(excelBytes, headers, HttpStatus.OK);
 			} catch (ParseException e) {
 				return dsoDownloadError(HttpStatus.BAD_REQUEST,
@@ -3495,6 +3554,7 @@ public class RT_MC_NavigationController {
 						"Unable to generate the Excel download right now.");
 			}
 		}
+
 
 		private static byte[] mcsoBuildPdf(String tableName, String periodLabel, boolean withChecker, List<McSoPdfRow> rows)
 				throws Exception {

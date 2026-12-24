@@ -202,6 +202,27 @@
   cursor: pointer;
  }
  .clear-all-btn:hover { background: #fff0e8; border-color: var(--bank-primary, #ff7b00); }
+ 
+ .bob-loader {
+	position: fixed; inset: 0; z-index: 9999;
+	display: flex; align-items: center; justify-content: center;
+	background: rgba(226, 232, 237, 0.6);
+	backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+	transition: opacity 0.25s ease, visibility 0.25s;
+}
+.bob-loader[aria-hidden="true"] { opacity: 0; visibility: hidden; pointer-events: none; }
+.bob-loader-card { display: flex; flex-direction: column; align-items: center; }
+.logo-imgs { height: 90px; object-fit: contain; display: block; }
+.flow-bar {
+	position: relative; width: 200px; height: 8px; margin-top: 10px;
+	background: #f1f1f1; border-radius: 4px; overflow: hidden;
+}
+.flow-line {
+	position: absolute; top: 0; left: -40%; width: 40%; height: 100%;
+	background: linear-gradient(90deg, #FF7B00, #004080); border-radius: 4px;
+	animation: flowMove 1.2s linear infinite;
+}
+@keyframes flowMove { from { left: -40%; } to { left: 100%; } }
 </style>
 </head>
 <body>
@@ -301,6 +322,12 @@
   <div id="filterDropdown" class="filter-dropdown-menu"></div>
 
  </div>
+</div>
+<div id="bob-loader" class="bob-loader" aria-hidden="true" role="status" aria-label="Loading">
+	<div class="bob-loader-card">
+		<img th:src="@{/images/bobn.png}" alt="Bank of Baroda" class="logo-imgs">
+		<div class="flow-bar"><div class="flow-line"></div></div>
+	</div>
 </div>
 
 <!-- Existing application JS -->
@@ -897,6 +924,7 @@ function downloadExcel() {
  hideError();
  var btn = document.getElementById('downloadBtn');
  btn.disabled = true;
+ document.getElementById('bob-loader').setAttribute('aria-hidden', 'false');
 
  $.ajax({
   url: './deptsignoff/download',
@@ -936,6 +964,7 @@ function downloadExcel() {
   },
   complete: function () {
    btn.disabled = false;
+   document.getElementById('bob-loader').setAttribute('aria-hidden', 'true');
   }
  });
 }
