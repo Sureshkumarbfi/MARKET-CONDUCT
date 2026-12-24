@@ -2054,11 +2054,14 @@ public class RT_MC_NavigationController {
 	 * If so, performs the same table sign-off steps as {@code VERIFY_ALL}: updates
 	 * VERIFY_FLG='Y' & REMARKS on the main table(s), cleans up 'MR' rows in RT_MC_DATA_RECORD,
 	 * and writes the grouped VERIFY audit entry.
+	 *
+	 * @return true only when the table is Not Applicable, i.e. its totals are set as Not Applicable in
+	 *         Department Validation and no other cell needs verification. Nothing is saved in that case.
 	 */
-	private void autoSignOffTableIfAllVerified(String formMode, Date reportDate, String timeperiod,
+	private boolean autoSignOffTableIfAllVerified(String formMode, Date reportDate, String timeperiod,
 			String reportDateStr) {
 		if (formMode == null || reportDate == null || timeperiod == null || timeperiod.trim().isEmpty()) {
-			return;
+			return false;
 		}
 		String normalizedMode = formMode.trim().toLowerCase();
 		String dateStr = (reportDateStr != null && !reportDateStr.trim().isEmpty())
@@ -2071,7 +2074,7 @@ public class RT_MC_NavigationController {
 			String part2 = rT_MC_TABLE_Service.getMainTableName(normalizedMode, "R99_X");
 			if (part1 != null && part1.matches("RT_MC_TABLE[0-9_]+")) dbTables.add(part1);
 			if (part2 != null && part2.matches("RT_MC_TABLE[0-9_]+")) dbTables.add(part2);
-			if (dbTables.isEmpty()) return;
+			if (dbTables.isEmpty()) return false;
 
 			Map<String, String> deptMap = new HashMap<>();
 			Map<String, String> reportMap = new HashMap<>();
@@ -2084,7 +2087,7 @@ public class RT_MC_NavigationController {
 								+ " WHERE REPORT_DATE = TO_DATE(?, 'DD-MM-YYYY') AND BRANCH_CODE = ? FETCH FIRST 1 ROWS ONLY",
 						dateStr, timeperiod);
 				if (reportRows.isEmpty()) {
-					return;
+					return false;
 				}
 				foundReportRow = true;
 				Map<String, Object> rRow = reportRows.get(0);
@@ -2112,7 +2115,7 @@ public class RT_MC_NavigationController {
 			}
 
 			if (!foundReportRow || "Y".equalsIgnoreCase(currentTableVerifyFlg) || deptMap.isEmpty()) {
-				return;
+				return false;
 			}
 
 			String sql = "SELECT CELL_NAME, VERIFY_FLG, CRO_VERIFY_FLG, CCO_VERIFY_FLG "
@@ -2154,6 +2157,8 @@ public class RT_MC_NavigationController {
 			}
 
 			int requiredCount = 0;
+			boolean hasNaCell = false;
+			boolean hasApplicableTotal = false;
 			for (Map.Entry<String, String> e : deptMap.entrySet()) {
 				String col = e.getKey();
 				String deptCfg = e.getValue();
@@ -2163,6 +2168,7 @@ public class RT_MC_NavigationController {
 					continue;
 				}
 				if (isNaDeptConfig(deptCfg)) {
+					hasNaCell = true;
 					continue;
 				}
 
@@ -2173,6 +2179,9 @@ public class RT_MC_NavigationController {
 					if (!isTotalRowCell) {
 						continue;
 					}
+					if (!deptCfg.isEmpty()) {
+						hasApplicableTotal = true;
+					}
 					String suffix = col.replaceFirst("^R\\d+_", "");
 					if (!colsWithChildValue.contains(suffix)) {
 						continue;
@@ -2182,7 +2191,7 @@ public class RT_MC_NavigationController {
 				requiredCount++;
 				String[] f = cellFlags.get(col);
 				if (f == null) {
-					return;
+					return false;
 				}
 				String vFlg = f[0];
 				String croFlg = f[1];
@@ -2190,20 +2199,21 @@ public class RT_MC_NavigationController {
 
 				if (isTotalRowCell) {
 					if ("N".equals(croFlg) || "N".equals(ccoFlg) || "N".equals(vFlg)) {
-						return;
+						return false;
 					}
 					if (!"MR".equals(vFlg) && !("Y".equals(croFlg) && "Y".equals(ccoFlg))) {
-						return;
+						return false;
 					}
 				} else {
 					if (!"Y".equals(vFlg) && !"MR".equals(vFlg)) {
-						return;
+						return false;
 					}
 				}
 			}
 
 			if (requiredCount == 0) {
-				return;
+				// Nobody has anything to verify: the table counts as done only when that is because it is Not Applicable
+				return hasNaCell && !hasApplicableTotal;
 			}
 
 			int rowsUpdated = rT_MC_TABLE_Service.updateVerifyFlgAndRemarks(
@@ -2220,6 +2230,7 @@ public class RT_MC_NavigationController {
 			logger.warn("Auto table sign-off check failed for " + normalizedMode + " / " + dateStr + " / " + timeperiod
 					+ ": " + ex.getMessage());
 		}
+		return false;
 	}
 
 	@PostMapping("/managerVerifyAction")
@@ -2562,6 +2573,7 @@ public class RT_MC_NavigationController {
 	public ResponseEntity<Map<String, Object>> getSystemStatus(
             @RequestParam(required = false) String reportDate,
             @RequestParam(required = false) String timePeriod) {
+        Set<String> notApplicableTables = new HashSet<>();
         if (reportDate != null && !reportDate.trim().isEmpty()
                 && timePeriod != null && !timePeriod.trim().isEmpty()) {
             try {
@@ -2570,7 +2582,9 @@ public class RT_MC_NavigationController {
                     if ("conductcultureassessment".equals(fm) && !"YEARLY".equals(timePeriod)) {
                         continue;
                     }
-                    autoSignOffTableIfAllVerified(fm, parsedDate, timePeriod, reportDate.trim());
+                    if (autoSignOffTableIfAllVerified(fm, parsedDate, timePeriod, reportDate.trim())) {
+                        notApplicableTables.add(fm);
+                    }
                 }
             } catch (Exception e) {
                 logger.warn("Could not parse reportDate '{}' for auto sign-off check: {}", reportDate, e.getMessage());
@@ -2590,6 +2604,12 @@ public class RT_MC_NavigationController {
         System.out.println("Timeperiod : "+timePeriod);
         if ("YEARLY".equals(timePeriod)) {
             addTableStatus(tableStatuses, "Conduct Cultureassessment", safeFirstVerifyFlg(RT_MC_TABLE9_REPO.findByReportDateAndBranchCode(reportDate, timePeriod), RT_MC_TABLE9_ENTITY::getVERIFY_FLG));
+        }
+        // Not Applicable tables need no verification, so show them as ticked (statuses are in MCSO_FORM_MODES order)
+        for (int i = 0; i < tableStatuses.size(); i++) {
+            if (notApplicableTables.contains(MCSO_FORM_MODES[i])) {
+                tableStatuses.get(i).put("flag", "Y");
+            }
         }
         String savedRemarks = RT_MC_TABLE1_REPO.findSignOffRemarks(reportDate,timePeriod);
         if (savedRemarks == null) {

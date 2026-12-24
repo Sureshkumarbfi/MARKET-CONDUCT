@@ -20255,7 +20255,8 @@
 									}
 								};
 
-								if (anyChildHasValue) {
+								// Not Applicable totals stay gray; they do not wait for CRO/CCO
+								if (anyChildHasValue && !isCellConfiguredNA(totalInput)) {
 									applyInstantStyle('#ffc107', '#ffc107', '#212529', "Pending CRO/CCO Verification");
 								}
 								refreshSameTableMappedValues();
@@ -20272,8 +20273,8 @@
 						.then(mapped => {
 							if (!mapped || typeof mapped !== 'object') return;
 							const applyMappedPendingStyle = (el) => {
-								if (!el) return;
-								const isTot = el.dataset && el.dataset.isTotalCell === "true";
+								if (!el || isCellConfiguredNA(el)) return;
+								const isTot =el.dataset && el.dataset.isTotalCell === "true";
 								el.title = isTot ? "Pending CRO/CCO Verification" : "Pending Verification";
 								el.style.color = '#212529';
 								const wrap = el.closest ? el.closest('.dynamic-input-wrapper') : null;
@@ -22947,8 +22948,8 @@
 
 							const flag = readFlag(cellName);
 
-							// Total-row cells are always auto-calculated, so they never take the "Not Applicable" (gray) look.
-							const isNA = isCellNotApplicable(input) && input.dataset.autoTotal !== "true";
+							// Any cell set as Not Applicable in Department Validation is gray, including auto-calculated totals.
+							const isNA = isCellNotApplicable(input);
 
 							const wrapper = input.closest('.dynamic-input-wrapper');
 							const icon = wrapper ? wrapper.querySelector('.dynamic-edit-icon') : null;
