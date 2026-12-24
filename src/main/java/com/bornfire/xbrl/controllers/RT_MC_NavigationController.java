@@ -1521,6 +1521,10 @@ public class RT_MC_NavigationController {
 					auditService.auditMCEntitymanual(auditType, reportDateStr, rT_MC_TABLE_Service.screenName(formMode),
 							rT_MC_TABLE_Service.getMainTableName(formMode, cellName) + " & RT_MC_DATA_RECORD",
 							productValue + " - " + columnHeader, audittext, changedDetails);
+					if ("Y".equalsIgnoreCase(flagToSave) && contextDate != null) {
+						entityManager.flush();
+						autoSignOffTableIfAllVerified(formMode, contextDate, timeperiod, reportDateStr);
+					}
 					return ResponseEntity.ok("Verification status updated.");
 				}
 			}
@@ -1689,6 +1693,11 @@ public class RT_MC_NavigationController {
 				auditService.auditMCEntitymanual(auditType, reportDateStr, rT_MC_TABLE_Service.screenName(formMode),
 						rT_MC_TABLE_Service.getMainTableName(formMode, cellName) + " & RT_MC_DATA_RECORD",
 						productValue + " - " + columnHeader, audittext, null);
+			}
+
+			if (contextDate != null && ("Y".equalsIgnoreCase(execAction) || "Y".equalsIgnoreCase(verifyFlg))) {
+				entityManager.flush();
+				autoSignOffTableIfAllVerified(formMode, contextDate, timeperiod, reportDateStr);
 			}
 
 			return ResponseEntity.ok("Record Saved Successfully!");
@@ -2007,6 +2016,212 @@ public class RT_MC_NavigationController {
 	    }
 	}
 	
+	private static final String AUTO_SIGN_OFF_REMARKS = "Auto-verified";
+	private static final Set<String> AUTO_CALC_OPS = new HashSet<>(Arrays.asList("SUM", "MAX", "AVG", "MIN"));
+
+	private boolean isNaDeptConfig(String rawVal) {
+		if (rawVal == null) return false;
+		String lower = rawVal.trim().toLowerCase();
+		return lower.contains("not applicable") || "na".equals(lower) || "n/a".equals(lower);
+	}
+
+	private boolean isCalcOpOnlyDeptConfig(String rawVal) {
+		if (rawVal == null || rawVal.trim().isEmpty()) return true;
+		boolean hasToken = false;
+		for (String part : rawVal.split(",")) {
+			String token = part.trim().toUpperCase();
+			if (token.isEmpty()) continue;
+			hasToken = true;
+			if (!AUTO_CALC_OPS.contains(token)) return false;
+		}
+		return hasToken;
+	}
+
+	private boolean isIgnoredAutoSignOffCol(String colUpper) {
+		return !colUpper.matches("R\\d+_.*")
+				|| colUpper.endsWith("_BANK")
+				|| colUpper.endsWith("_PRODUCT")
+				|| colUpper.endsWith("_BNK_EMP_TYPE")
+				|| colUpper.endsWith("_SR_NO")
+				|| colUpper.endsWith("_ASSES_CLASS")
+				|| colUpper.endsWith("_ASES_CLASS")
+				|| colUpper.endsWith("_REMARKS");
+	}
+
+	/**
+	 * Checks whether all required cells in {@code formMode} are verified (Checker 'Y'/'MR'
+	 * for regular cells, and both CRO 'Y' and CCO 'Y' for total-row / Bank Information cells).
+	 * If so, performs the same table sign-off steps as {@code VERIFY_ALL}: updates
+	 * VERIFY_FLG='Y' & REMARKS on the main table(s), cleans up 'MR' rows in RT_MC_DATA_RECORD,
+	 * and writes the grouped VERIFY audit entry.
+	 */
+	private void autoSignOffTableIfAllVerified(String formMode, Date reportDate, String timeperiod,
+			String reportDateStr) {
+		if (formMode == null || reportDate == null || timeperiod == null || timeperiod.trim().isEmpty()) {
+			return;
+		}
+		String normalizedMode = formMode.trim().toLowerCase();
+		String dateStr = (reportDateStr != null && !reportDateStr.trim().isEmpty())
+				? reportDateStr.trim()
+				: new SimpleDateFormat("dd-MM-yyyy").format(reportDate);
+
+		try {
+			Set<String> dbTables = new LinkedHashSet<>();
+			String part1 = rT_MC_TABLE_Service.getMainTableName(normalizedMode, "R7_X");
+			String part2 = rT_MC_TABLE_Service.getMainTableName(normalizedMode, "R99_X");
+			if (part1 != null && part1.matches("RT_MC_TABLE[0-9_]+")) dbTables.add(part1);
+			if (part2 != null && part2.matches("RT_MC_TABLE[0-9_]+")) dbTables.add(part2);
+			if (dbTables.isEmpty()) return;
+
+			Map<String, String> deptMap = new HashMap<>();
+			Map<String, String> reportMap = new HashMap<>();
+			String currentTableVerifyFlg = null;
+			boolean foundReportRow = false;
+
+			for (String tableName : dbTables) {
+				List<Map<String, Object>> reportRows = jdbcTemplate.queryForList(
+						"SELECT * FROM " + tableName
+								+ " WHERE REPORT_DATE = TO_DATE(?, 'DD-MM-YYYY') AND BRANCH_CODE = ? FETCH FIRST 1 ROWS ONLY",
+						dateStr, timeperiod);
+				if (reportRows.isEmpty()) {
+					return;
+				}
+				foundReportRow = true;
+				Map<String, Object> rRow = reportRows.get(0);
+				for (Map.Entry<String, Object> e : rRow.entrySet()) {
+					String key = e.getKey().toUpperCase();
+					String val = e.getValue() != null ? e.getValue().toString().trim() : "";
+					if ("VERIFY_FLG".equals(key) && currentTableVerifyFlg == null) {
+						currentTableVerifyFlg = val;
+					}
+					if (!isIgnoredAutoSignOffCol(key)) {
+						reportMap.put(key, val);
+					}
+				}
+
+				List<Map<String, Object>> deptRows = jdbcTemplate.queryForList(
+						"SELECT * FROM " + tableName + " WHERE BRANCH_CODE = 'DEPT' FETCH FIRST 1 ROWS ONLY");
+				if (!deptRows.isEmpty()) {
+					for (Map.Entry<String, Object> e : deptRows.get(0).entrySet()) {
+						String key = e.getKey().toUpperCase();
+						if (!isIgnoredAutoSignOffCol(key)) {
+							deptMap.put(key, e.getValue() != null ? e.getValue().toString().trim() : "");
+						}
+					}
+				}
+			}
+
+			if (!foundReportRow || "Y".equalsIgnoreCase(currentTableVerifyFlg) || deptMap.isEmpty()) {
+				return;
+			}
+
+			String sql = "SELECT CELL_NAME, VERIFY_FLG, CRO_VERIFY_FLG, CCO_VERIFY_FLG "
+					+ "FROM RT_MC_DATA_RECORD r WHERE r.ID IN ("
+					+ " SELECT MAX(r2.ID) FROM RT_MC_DATA_RECORD r2 "
+					+ " WHERE UPPER(TRIM(r2.FORM_MODE)) = UPPER(TRIM(:formMode)) "
+					+ " AND TRUNC(r2.REPORT_DATE) = TO_DATE(:reportDate, 'DD-MM-YYYY') "
+					+ " AND NVL(UPPER(TRIM(r2.TIMEPERIOD)), ' ') = NVL(UPPER(TRIM(:timeperiod)), ' ') "
+					+ " GROUP BY r2.CELL_NAME)";
+
+			@SuppressWarnings("unchecked")
+			List<Object[]> records = entityManager.createNativeQuery(sql)
+					.setParameter("formMode", normalizedMode)
+					.setParameter("reportDate", dateStr)
+					.setParameter("timeperiod", timeperiod)
+					.getResultList();
+
+			Map<String, String[]> cellFlags = new HashMap<>();
+			for (Object[] row : records) {
+				if (row[0] == null) continue;
+				String cell = row[0].toString().trim().toUpperCase();
+				String vFlg = row[1] != null ? row[1].toString().trim().toUpperCase() : "";
+				String croFlg = row[2] != null ? row[2].toString().trim().toUpperCase() : "";
+				String ccoFlg = row[3] != null ? row[3].toString().trim().toUpperCase() : "";
+				cellFlags.put(cell, new String[] { vFlg, croFlg, ccoFlg });
+			}
+
+			int totalRow = getTotalRowNumber(normalizedMode);
+			String totalPrefix = totalRow > 0 ? "R" + totalRow + "_" : null;
+			boolean isBankInfo = "bankinformation".equals(normalizedMode);
+
+			Set<String> colsWithChildValue = new HashSet<>();
+			for (Map.Entry<String, String> e : reportMap.entrySet()) {
+				String col = e.getKey();
+				if (totalPrefix != null && col.startsWith(totalPrefix)) continue;
+				if (!e.getValue().isEmpty()) {
+					colsWithChildValue.add(col.replaceFirst("^R\\d+_", ""));
+				}
+			}
+
+			int requiredCount = 0;
+			for (Map.Entry<String, String> e : deptMap.entrySet()) {
+				String col = e.getKey();
+				String deptCfg = e.getValue();
+
+				// Bank Information only renders row 22 (R22_*)
+				if (isBankInfo && !col.startsWith("R22_")) {
+					continue;
+				}
+				if (isNaDeptConfig(deptCfg)) {
+					continue;
+				}
+
+				boolean isTotalRowCell = totalPrefix != null && col.startsWith(totalPrefix);
+				boolean isDeptAllocated = !deptCfg.isEmpty() && !isCalcOpOnlyDeptConfig(deptCfg);
+
+				if (!isDeptAllocated) {
+					if (!isTotalRowCell) {
+						continue;
+					}
+					String suffix = col.replaceFirst("^R\\d+_", "");
+					if (!colsWithChildValue.contains(suffix)) {
+						continue;
+					}
+				}
+
+				requiredCount++;
+				String[] f = cellFlags.get(col);
+				if (f == null) {
+					return;
+				}
+				String vFlg = f[0];
+				String croFlg = f[1];
+				String ccoFlg = f[2];
+
+				if (isTotalRowCell) {
+					if ("N".equals(croFlg) || "N".equals(ccoFlg) || "N".equals(vFlg)) {
+						return;
+					}
+					if (!"MR".equals(vFlg) && !("Y".equals(croFlg) && "Y".equals(ccoFlg))) {
+						return;
+					}
+				} else {
+					if (!"Y".equals(vFlg) && !"MR".equals(vFlg)) {
+						return;
+					}
+				}
+			}
+
+			if (requiredCount == 0) {
+				return;
+			}
+
+			int rowsUpdated = rT_MC_TABLE_Service.updateVerifyFlgAndRemarks(
+					normalizedMode, "Y", AUTO_SIGN_OFF_REMARKS, reportDate, timeperiod);
+			System.out.println("Auto Table Sign Off (" + normalizedMode + ") Rows Verified : " + rowsUpdated);
+
+			int mrCleaned = rT_MC_DATA_RECORD_REPO.revertMrCellsToVerified(normalizedMode, reportDate, timeperiod);
+			System.out.println("Auto Table Sign Off (" + normalizedMode + ") MR Cells Cleaned to Y : " + mrCleaned);
+
+			auditService.auditManagerVerifyActionGrouped(
+					normalizedMode, dateStr, "VERIFY_ALL", AUTO_SIGN_OFF_REMARKS, timeperiod, null, null);
+
+		} catch (Exception ex) {
+			logger.warn("Auto table sign-off check failed for " + normalizedMode + " / " + dateStr + " / " + timeperiod
+					+ ": " + ex.getMessage());
+		}
+	}
+
 	@PostMapping("/managerVerifyAction")
 	@Transactional
 	public ResponseEntity<String> managerVerifyAction(@RequestParam("formMode") String formMode,
@@ -2343,9 +2558,24 @@ public class RT_MC_NavigationController {
 		return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON).body(body);
 	}
 	@GetMapping("/signofftablestatus")
+	@Transactional
 	public ResponseEntity<Map<String, Object>> getSystemStatus(
             @RequestParam(required = false) String reportDate,
             @RequestParam(required = false) String timePeriod) {
+        if (reportDate != null && !reportDate.trim().isEmpty()
+                && timePeriod != null && !timePeriod.trim().isEmpty()) {
+            try {
+                Date parsedDate = new SimpleDateFormat("dd-MM-yyyy").parse(reportDate.trim());
+                for (String fm : MCSO_FORM_MODES) {
+                    if ("conductcultureassessment".equals(fm) && !"YEARLY".equals(timePeriod)) {
+                        continue;
+                    }
+                    autoSignOffTableIfAllVerified(fm, parsedDate, timePeriod, reportDate.trim());
+                }
+            } catch (Exception e) {
+                logger.warn("Could not parse reportDate '{}' for auto sign-off check: {}", reportDate, e.getMessage());
+            }
+        }
         List<Map<String, Object>> tableStatuses = new ArrayList<>();
 
         addTableStatus(tableStatuses, "Bank Information", safeFirstVerifyFlg(RT_MC_TABLE1_REPO.findByReportDateAndBranchCode(reportDate, timePeriod), RT_MC_TABLE1_ENTITY::getVERIFY_FLG));
