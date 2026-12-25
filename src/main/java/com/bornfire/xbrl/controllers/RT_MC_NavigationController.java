@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.StringJoiner;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -87,6 +88,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -103,11 +105,15 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.HandlerMapping;
 
 import com.bornfire.xbrl.entities.*;
 import com.bornfire.xbrl.entities.RT_MC_DATA_RECORD_REPO.RecordMetadataProjection;
 import com.bornfire.xbrl.services.AuditService;
 import com.bornfire.xbrl.services.DeptSignOffHelper;
+import com.bornfire.xbrl.services.McCellAccess;
+import com.bornfire.xbrl.services.McCellAccessService;
 import com.bornfire.xbrl.services.McMappingEngineService;
 import com.bornfire.xbrl.services.McServiceAuditDateHelper;
 import com.bornfire.xbrl.services.McServiceAuditDateHelper.ResolvedDates;
@@ -166,6 +172,26 @@ public class RT_MC_NavigationController {
 	@Autowired
 	McMappingEngineService mcMappingEngineService;
 
+	@Autowired
+	McCellAccessService mcCellAccessService;
+
+	/**
+	 * Runs before every request of this controller. These requests write whole tables, the department allocations or the
+	 * manager sign off, so the role is checked here and not only by hiding the button.
+	 */
+	@ModelAttribute
+	public void checkRoleForTableSaves(HttpServletRequest req) {
+		String mapping = String.valueOf(req.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE));
+		String role = String.valueOf(req.getSession().getAttribute("ROLEID")).trim().toUpperCase();
+		boolean manager = "MGR".equals(role) || "SUP-ADM".equals(role);
+		boolean adminSave = mapping.startsWith("/saveMcReport_") || mapping.startsWith("/verifyMcReport_")
+				|| mapping.startsWith("/saveSpecialAllocations");
+		boolean managerSave = mapping.startsWith("/managerVerifyAction") || mapping.startsWith("/signoffsave");
+		if ((adminSave && !hasMappingAdminAccess(req)) || (managerSave && !manager)) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+		}
+	}
+
 	@InitBinder
 	public void initBinder(WebDataBinder binder) {
 		SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
@@ -184,6 +210,13 @@ public class RT_MC_NavigationController {
 		md.addAttribute("ROLEID", ROLEID);
 		md.addAttribute("DESIGNATION", DESIGNATION);
 		System.out.println("ROLEID : " + ROLEID);
+		if (!hasMappingAdminAccess(req)) {
+			// Only admins and managers may look at another department or open the admin views through the URL
+			dept = null;
+			deptvalid = "NO";
+			specialvalid = "NO";
+			mgrsummary = "NO";
+		}
 		if (deptvalid == null) {
 			deptvalid = "NO";
 		}
@@ -694,6 +727,8 @@ public class RT_MC_NavigationController {
 			md.addAttribute("formmode", "conductcultureassessment");
 		}
 		//}
+		mcCellAccessService.hideOtherDepartments(md, mcCellAccessService.forSession(req.getSession(), resolvedMode),
+				"reportlist", "reportlist1", "reportlist2");
 		return "RBS_MC_Reports";
 	}
 	public static String formatDate(Date date) {
@@ -1090,6 +1125,11 @@ public class RT_MC_NavigationController {
 			@RequestParam(value = "selectedDepartments", required = false) String selectedDepartments,
 			@RequestParam(value = "specialValues", required = false) String specialValues,@RequestParam(value = "tableNames", required = false) String tableNames,
 			HttpServletRequest req) {
+		boolean adminDownload = !"NO".equalsIgnoreCase(isConsolidated) || "DEPT".equalsIgnoreCase(branch)
+				|| !mcsoNz(reportOption).trim().isEmpty() || !mcsoNz(specialValues).trim().isEmpty();
+		if (adminDownload && !hasMappingAdminAccess(req)) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+		}
 		String jobId = UUID.randomUUID().toString();
 		newTaskProgress.put(jobId, 0);
 		logger.info(
@@ -1429,6 +1469,14 @@ public class RT_MC_NavigationController {
 			@RequestParam(value = "files", required = false) MultipartFile[] files, HttpServletRequest req) {
 
 		try {
+			McCellAccess access = mcCellAccessService.forSession(req.getSession(), formMode);
+			if (!access.isKnownCell(cellName)) {
+				return ResponseEntity.badRequest().body("Unknown cell.");
+			}
+			if (!access.canSave(cellName, verifyFlg, execRole, source)) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN)
+						.body("You are not allowed to do this for this cell. It belongs to another department or needs another role.");
+			}
 			if (!mcsoIsExecAction(req, execRole, source)
 			        && ((mcsoIsLocked(req, reportDateStr, timeperiod)
 			                && !mcsoOpenCells(req, reportDateStr, timeperiod).contains(cellName))
@@ -1533,6 +1581,17 @@ public class RT_MC_NavigationController {
 				}
 			}
 
+			boolean autoTotal = contextDate != null && access.isAutoTotal(cellName);
+			if (autoTotal) {
+				dataValue = mcCellAccessService.calculateAutoTotal(access, formMode, cellName, contextDate, timeperiod);
+			} else if (contextDate != null && ((execRole != null && !execRole.trim().isEmpty())
+					|| access.isExecAutoRevert(cellName, verifyFlg, execRole, source))) {
+				// CRO/CCO never change a value, and their page does not contain the values of the departments
+				dataValue = mcMappingEngineService
+						.readCellValues(formMode, Collections.singletonList(cellName), contextDate, timeperiod)
+						.getOrDefault(cellName.trim().toUpperCase(), "");
+			}
+
 			RT_MC_DATA_RECORD_ENTITY record = null;
 			RT_MC_DATA_RECORD_ENTITY oldcopy = new RT_MC_DATA_RECORD_ENTITY();
 			if (contextDate != null) {
@@ -1544,10 +1603,7 @@ public class RT_MC_NavigationController {
 				auditType = "ADD";
 				audittext = "Maker Saved Successfully";
 				record = new RT_MC_DATA_RECORD_ENTITY();
-				synchronized (this) {
-					BigDecimal currentMaxId = rT_MC_DATA_RECORD_REPO.findMaxId();
-					record.setId(currentMaxId.add(BigDecimal.ONE));
-				}
+				record.setId(rT_MC_DATA_RECORD_REPO.nextId());
 			} else {
 				BeanUtils.copyProperties(record, oldcopy);
 			}
@@ -1665,7 +1721,7 @@ public class RT_MC_NavigationController {
 				}
 			}
 			System.out.println("productValue : " + productValue);
-			rT_MC_DATA_RECORD_REPO.save(record);
+			rT_MC_DATA_RECORD_REPO.saveAndFlush(record);
 
 			String mainTable = rT_MC_TABLE_Service.getMainTableName(formMode, cellName);
 			if (mainTable != null && !mainTable.isEmpty() && cellName != null && !cellName.isEmpty()
@@ -1693,6 +1749,9 @@ public class RT_MC_NavigationController {
 				try {
 					mcMappingEngineService.cascadeMappings(formMode, cellName, contextDate, timeperiod);
 				} catch (Exception mapEx) {
+					if (McMappingEngineService.isDuplicateRecord(mapEx)) {
+						throw mapEx;
+					}
 					logger.warn("Mapping cascade failed for {}:{}: {}", formMode, cellName, mapEx.getMessage());
 				}
 			}
@@ -1719,19 +1778,32 @@ public class RT_MC_NavigationController {
 				autoSignOffTableIfAllVerified(formMode, contextDate, timeperiod, reportDateStr);
 			}
 
-			return ResponseEntity.ok("Record Saved Successfully!");
+			ResponseEntity.BodyBuilder saved = ResponseEntity.ok();
+			if (autoTotal) {
+				saved.header("X-MC-Value", dataValue); // the page shows the total calculated here
+			}
+			return saved.body("Record Saved Successfully!");
 
 		} catch (Exception e) {
 			e.printStackTrace();
+			TransactionAspectSupport.currentTransactionStatus().setRollbackOnly(); // never keep a half saved cell
+			if (McMappingEngineService.isDuplicateRecord(e)) {
+				return ResponseEntity.status(HttpStatus.CONFLICT)
+						.body("Another user saved this value at the same moment. Please refresh the page and try again.");
+			}
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error saving record");
 		}
 	}
 
 	@GetMapping("/fetchdatarecord")
 	public ResponseEntity<?> fetchRecord(@RequestParam("formMode") String formMode,
-			@RequestParam("reportDate") String reportDateStr, @RequestParam("cellName") String cellName, @RequestParam("timeperiod") String timeperiod) {
+			@RequestParam("reportDate") String reportDateStr, @RequestParam("cellName") String cellName, @RequestParam("timeperiod") String timeperiod,
+			HttpServletRequest req) {
 
 		try {
+			if (!mcCellAccessService.forSession(req.getSession(), formMode).canView(cellName)) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+			}
 			SimpleDateFormat dateFormat = new SimpleDateFormat("dd-MM-yyyy");
 			Date reportDate = dateFormat.parse(reportDateStr);
 
@@ -1842,11 +1914,14 @@ public class RT_MC_NavigationController {
 	        @RequestParam("cellName") String cellName,
 	        @RequestParam("timeperiod") String timeperiod,
 	        @RequestParam("reportDate") String reportDateStr,
-	        @RequestParam("fileIndex") int fileIndex) {
+	        @RequestParam("fileIndex") int fileIndex, HttpServletRequest req) {
 
 		try {
 			if (fileIndex < 1 || fileIndex > 10) {
 				return ResponseEntity.badRequest().build();
+			}
+			if (!mcCellAccessService.forSession(req.getSession(), formMode).canView(cellName)) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
 			}
 			java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("dd-MM-yyyy");
 			java.util.Date parsedReportDate = sdf.parse(reportDateStr);
@@ -1900,14 +1975,15 @@ public class RT_MC_NavigationController {
 
 	@GetMapping("/downloadpreview")
 	public ResponseEntity<byte[]> downloadPreview(@RequestParam(value = "id", required = false) BigDecimal id,
-			@RequestParam(value = "fileIndex", required = false, defaultValue = "1") int fileIndex) {
+			@RequestParam(value = "fileIndex", required = false, defaultValue = "1") int fileIndex,
+			HttpServletRequest req) {
 		try {
 			if (id == null || fileIndex < 1 || fileIndex > 10) {
 				return ResponseEntity.badRequest().build();
 			}
 
 			String hql = "SELECT r.fileName" + fileIndex + ", r.fileData" + fileIndex
-					+ " FROM RT_MC_DATA_RECORD_ENTITY r WHERE r.id = :id";
+					+ ", r.formMode, r.cellName FROM RT_MC_DATA_RECORD_ENTITY r WHERE r.id = :id";
 
 			Object[] result;
 			try {
@@ -1916,6 +1992,9 @@ public class RT_MC_NavigationController {
 						.getSingleResult();
 			} catch (NoResultException e) {
 				return ResponseEntity.notFound().build();
+			}
+			if (!mcCellAccessService.forSession(req.getSession(), (String) result[2]).canView((String) result[3])) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
 			}
 
 			if (result == null || result[0] == null || result[1] == null) {
@@ -1965,13 +2044,6 @@ public class RT_MC_NavigationController {
 					.setParameter("reportDate", reportDateStr).setParameter("timeperiod", timeperiod).getResultList();
 
 			Map<String, String> flags = new HashMap<>();
-			Map<String, Integer> columnCount = new HashMap<>();
-			for (Object[] r : results) {
-			    if (r[0] != null) {
-			        String col = r[0].toString().trim().toUpperCase().replaceFirst("^R\\d+_", "");
-			        columnCount.merge(col, 1, Integer::sum);
-			    }
-			}
 			int totalRow = getTotalRowNumber(formMode);
 
 			for (Object[] row : results) {
@@ -1982,12 +2054,9 @@ public class RT_MC_NavigationController {
 					String croFlg = row[3] != null ? row[3].toString().trim().toUpperCase() : "";
 					String ccoFlg = row[4] != null ? row[4].toString().trim().toUpperCase() : "";
 
-					String columnKey = cellName.toUpperCase().replaceFirst("^R\\d+_", "");
-					boolean isTotalCell = totalRow > 0
-					        && cellName.toUpperCase().startsWith("R" + totalRow + "_")
-					        && (columnCount.getOrDefault(columnKey, 0) > 1 || "bankinformation".equalsIgnoreCase(formMode));
+					boolean isTotalCell = totalRow > 0 && cellName.toUpperCase().startsWith("R" + totalRow + "_");
 
-					if (totalRow > 0 && cellName.toUpperCase().startsWith("R" + totalRow + "_")) {
+					if (isTotalCell) {
 					    if (!croFlg.isEmpty()) flags.put(cellName + "#CRO", croFlg);
 					    if (!ccoFlg.isEmpty()) flags.put(cellName + "#CCO", ccoFlg);
 					}
@@ -2022,18 +2091,7 @@ public class RT_MC_NavigationController {
 		}
 	}
 	private int getTotalRowNumber(String formMode) {
-	    if (formMode == null) return -1;
-	    switch (formMode.toLowerCase()) {
-	        case "bankinformation":
-	        case "bankconsumers":
-	        case "complaints":
-	        case "retailproducts":         return 22;
-	        case "bankemployee":
-	        case "trainings":              return 12;
-	        case "additionalinformation":  return 23;
-	        case "islamicbanking":         return 24;
-	        default:                       return -1;
-	    }
+	    return McCellAccess.totalRowOf(formMode);
 	}
 	
 	private static final String AUTO_SIGN_OFF_REMARKS = "Auto-verified";
@@ -2068,9 +2126,71 @@ public class RT_MC_NavigationController {
 				|| colUpper.endsWith("_REMARKS");
 	}
 
+	/** Rows without any input on the screen, per table. */
+	private static final Map<String, String> ROWS_NOT_ON_SCREEN = new HashMap<>();
+	/** Columns with an input in only some rows: table -> column -> rows shown on the screen. */
+	private static final Map<String, Map<String, String>> ROWS_ON_SCREEN = new HashMap<>();
+	static {
+		ROWS_NOT_ON_SCREEN.put("bankconsumers", "23");
+		ROWS_NOT_ON_SCREEN.put("complaints", "23");
+		ROWS_NOT_ON_SCREEN.put("retailproducts", "23");
+		ROWS_NOT_ON_SCREEN.put("bankemployee", "13");
+		ROWS_NOT_ON_SCREEN.put("trainings", "13");
+		ROWS_NOT_ON_SCREEN.put("additionalinformation", "24");
+		ROWS_NOT_ON_SCREEN.put("islamicbanking", "25");
+		ROWS_NOT_ON_SCREEN.put("conductcultureassessment", "18|19|22|23|32|33|36|37|40|41|45|46|48|49");
+
+		addRowsOnScreen("retailproducts", "22", "TOT_DELAY_TAT", "TOT_FND_TRAN", "NO_CUST_REISS_LIA",
+				"NO_INS_CRRATE_CON");
+		addRowsOnScreen("retailproducts", "14|19|21|22", "NO_ACC_BLK_FIN");
+		addRowsOnScreen("bankemployee", "8|9|10|12", "NO_CON_EMP_SPCD", "NO_EMP_LFI", "NO_DIS_POOR", "NO_CON_AGS",
+				"NO_SAL_STF_EMP", "NO_FXD_RENUM", "NO_SAL_REN_50", "AVG_BON_CON", "NO_EMP_DIS_ACT", "NO_COM_SPC_PT");
+		addRowsOnScreen("trainings", "12", "NO_CON_FRA", "TOT_TRA_CBUAE");
+		addRowsOnScreen("trainings", "8|12", "NO_CONS_VC");
+		addRowsOnScreen("trainings", "7|12", "TOT_CON_PRO_CBUAE");
+		addRowsOnScreen("additionalinformation", "23", "RET_ASET_LTS", "RET_ASET_LTSME", "RET_ASET_SME_GUR",
+				"TOT_REV_RET_CUR", "PROF_LOS_PORT_CUR", "PROF_MARG_PERC_CUR", "TOT_RET_ASET_CUR",
+				"NON_PER_RET_PORT_CUR", "NO_CON_LAST_CUR", "TOT_BRANCH_CUR",
+				"TOT_REV_T1", "PROF_LOS_T1", "PROF_MARG_T1", "TOT_RET_ASET_T1", "NON_PERF_PORT_T1", "NO_CON_LAST_T1",
+				"TOT_BRANCH_T1",
+				"TOT_REV_T2", "PROF_LOS_T2", "PROF_MARG_T2", "TOT_RET_ASET_T2", "NON_PERF_PORT_T2", "NO_CON_LAST_T2",
+				"TOT_BRANCH_T2",
+				"TOT_REV_T3", "PROF_LOS_T3", "PROF_MARG_T3", "TOT_RET_ASET_T3", "NON_PERF_PORT_T3", "NO_CON_LAST_T3",
+				"TOT_BRANCH_T3");
+		addRowsOnScreen("additionalinformation", "10|11|12|13|14|15|23", "NPL_SPD", "RECO_NPL_SPD");
+		addRowsOnScreen("additionalinformation", "7|8|23", "NO_ACCS_AML");
+	}
+
+	private static void addRowsOnScreen(String formMode, String rows, String... columns) {
+		for (String column : columns) {
+			ROWS_ON_SCREEN.computeIfAbsent(formMode, k -> new HashMap<>()).put(column, rows);
+		}
+	}
+
+	/** Rows in which the column has an input, or null when it has one in every row of the screen. */
+	private static String rowsOnScreen(String formMode, String colUpper) {
+		return ROWS_ON_SCREEN.getOrDefault(formMode, Collections.emptyMap())
+				.get(colUpper.replaceFirst("^R\\d+_", ""));
+	}
+
+	/**
+	 * Cells that exist in the database table but have no input on the screen. Nobody can fill or verify them, so the
+	 * auto sign-off must not wait for them.
+	 */
+	private static boolean isCellNotOnScreen(String formMode, String colUpper) {
+		String hiddenRows = ROWS_NOT_ON_SCREEN.get(formMode);
+		if (hiddenRows != null && colUpper.matches("R(" + hiddenRows + ")_.*")) {
+			return true;
+		}
+		String shownRows = rowsOnScreen(formMode, colUpper);
+		return shownRows != null && !colUpper.matches("R(" + shownRows + ")_.*");
+	}
+
+
 	/**
 	 * Checks whether all required cells in {@code formMode} are verified (Checker 'Y'/'MR'
-	 * for regular cells, and both CRO 'Y' and CCO 'Y' for total-row / Bank Information cells).
+	 * for regular cells, and both CRO 'Y' and CCO 'Y' for total-row / Bank Information cells;
+	 * a total cell allotted to a department also needs Checker 'Y').
 	 * If so, performs the same table sign-off steps as {@code VERIFY_ALL}: updates
 	 * VERIFY_FLG='Y' & REMARKS on the main table(s), cleans up 'MR' rows in RT_MC_DATA_RECORD,
 	 * and writes the grouped VERIFY audit entry.
@@ -2107,6 +2227,8 @@ public class RT_MC_NavigationController {
 								+ " WHERE REPORT_DATE = TO_DATE(?, 'DD-MM-YYYY') AND BRANCH_CODE = ? FETCH FIRST 1 ROWS ONLY",
 						dateStr, timeperiod);
 				if (reportRows.isEmpty()) {
+					logger.info("Table sign-off pending: {} / {} / {} has no row in {}", normalizedMode, dateStr,
+							timeperiod, tableName);
 					return false;
 				}
 				foundReportRow = true;
@@ -2117,7 +2239,7 @@ public class RT_MC_NavigationController {
 					if ("VERIFY_FLG".equals(key) && currentTableVerifyFlg == null) {
 						currentTableVerifyFlg = val;
 					}
-					if (!isIgnoredAutoSignOffCol(key)) {
+					if (!isIgnoredAutoSignOffCol(key) && !isCellNotOnScreen(normalizedMode, key)) {
 						reportMap.put(key, val);
 					}
 				}
@@ -2176,15 +2298,20 @@ public class RT_MC_NavigationController {
 				}
 			}
 
+			Set<String> mappedCells = mcMappingEngineService.getActiveTargetCellsForFormMode(normalizedMode);
 			int requiredCount = 0;
 			boolean hasNaCell = false;
 			boolean hasApplicableTotal = false;
+			Set<String> pendingCells = new TreeSet<>();
 			for (Map.Entry<String, String> e : deptMap.entrySet()) {
 				String col = e.getKey();
-				String deptCfg = e.getValue();
+				String deptCfg = "-".equals(e.getValue()) ? "" : e.getValue(); // "-" means no department
 
 				// Bank Information only renders row 22 (R22_*)
 				if (isBankInfo && !col.startsWith("R22_")) {
+					continue;
+				}
+				if (isCellNotOnScreen(normalizedMode, col)) {
 					continue;
 				}
 				if (isNaDeptConfig(deptCfg)) {
@@ -2203,7 +2330,7 @@ public class RT_MC_NavigationController {
 						hasApplicableTotal = true;
 					}
 					String suffix = col.replaceFirst("^R\\d+_", "");
-					if (!colsWithChildValue.contains(suffix)) {
+					if (!colsWithChildValue.contains(suffix) && !mappedCells.contains(col)) {
 						continue;
 					}
 				}
@@ -2211,35 +2338,56 @@ public class RT_MC_NavigationController {
 				requiredCount++;
 				String[] f = cellFlags.get(col);
 				if (f == null) {
-					return false;
+					pendingCells.add(col);
+					continue;
 				}
 				String vFlg = f[0];
 				String croFlg = f[1];
 				String ccoFlg = f[2];
 
 				if (isTotalRowCell) {
-					if ("N".equals(croFlg) || "N".equals(ccoFlg) || "N".equals(vFlg)) {
-						return false;
-					}
-					if (!"MR".equals(vFlg) && !("Y".equals(croFlg) && "Y".equals(ccoFlg))) {
-						return false;
+					// CRO and CCO must both verify every total. A total entered by a department needs its checker first;
+					// calculated and formula mapped totals have no checker step.
+					boolean checkerDone = isDeptAllocated && !mappedCells.contains(col) ? "Y".equals(vFlg)
+							: !"N".equals(vFlg);
+					if (!checkerDone || !"Y".equals(croFlg) || !"Y".equals(ccoFlg)) {
+						pendingCells.add(col);
 					}
 				} else {
 					if (!"Y".equals(vFlg) && !"MR".equals(vFlg)) {
-						return false;
+						pendingCells.add(col);
 					}
 				}
+			}
+			if (!pendingCells.isEmpty()) {
+				logger.info("Table sign-off pending: {} / {} / {} waits for {} cell(s): {}", normalizedMode, dateStr,
+						timeperiod, pendingCells.size(), pendingCells);
+				return false;
 			}
 
 			if (requiredCount == 0) {
 				// Nobody has anything to verify: the table counts as done only when that is because it is Not Applicable
 				// (a formula mapped cell that is not set as Not Applicable still needs CRO/CCO)
-				for (String mapped : mcMappingEngineService.getActiveTargetCellsForFormMode(normalizedMode)) {
-					if (!isNaDeptConfig(deptMap.get(mapped))) {
+				boolean hasSignedMappedCell = false;
+				for (String mapped : mappedCells) {
+					if (isCellNotOnScreen(normalizedMode, mapped) || isNaDeptConfig(deptMap.get(mapped))) {
+						continue;
+					}
+					String[] f = cellFlags.get(mapped);
+					if (f == null || "N".equals(f[0]) || !"Y".equals(f[1]) || !"Y".equals(f[2])) {
+						logger.info("Table sign-off pending: {} / {} / {} waits for CRO and CCO on the mapped cell {}",
+								normalizedMode, dateStr, timeperiod, mapped);
 						return false;
 					}
+					hasSignedMappedCell = true;
 				}
-				return hasNaCell && !hasApplicableTotal;
+				if (!hasSignedMappedCell) {
+					if (!hasNaCell || hasApplicableTotal) {
+						logger.info("Table sign-off pending: {} / {} / {} has no cell to verify, but it is not fully set as Not Applicable",
+								normalizedMode, dateStr, timeperiod);
+					}
+					return hasNaCell && !hasApplicableTotal;
+				}
 			}
 
 			int rowsUpdated = rT_MC_TABLE_Service.updateVerifyFlgAndRemarks(
@@ -2292,8 +2440,7 @@ public class RT_MC_NavigationController {
 
 					if (rowsAffected == 0) {
 						RT_MC_DATA_RECORD_ENTITY newRecord = new RT_MC_DATA_RECORD_ENTITY();
-						BigDecimal currentMaxId = rT_MC_DATA_RECORD_REPO.findMaxId();
-						newRecord.setId(currentMaxId.add(BigDecimal.ONE));
+						newRecord.setId(rT_MC_DATA_RECORD_REPO.nextId());
 						newRecord.setFormMode(formMode);
 						newRecord.setReportDate(reportDate);
 						newRecord.setCellName(cellName);
@@ -3441,7 +3588,7 @@ public class RT_MC_NavigationController {
 									"ALL", reportDate, timeperiod, dept.trim(), "N");
 				if (e == null) {
 					e = new RT_MC_DEPARTMENT_SIGNOFF_ENTITY();
-					e.setId(mcSignOffRepo.findMaxId().add(BigDecimal.ONE));
+					e.setId(mcSignOffRepo.nextId());
 				}
 				e.setFormMode("ALL");                                          // single sign-off for all the tables
 				e.setReportDate(reportDate);
@@ -4002,13 +4149,17 @@ public class RT_MC_NavigationController {
 		public ResponseEntity<Map<String, String>> fetchMappedValues(
 				@RequestParam("formMode") String formMode,
 				@RequestParam("reportDate") String reportDateStr,
-				@RequestParam("timeperiod") String timeperiod) {
+				@RequestParam("timeperiod") String timeperiod, HttpServletRequest req) {
 			try {
 				if (reportDateStr == null || reportDateStr.trim().isEmpty()) {
 					return ResponseEntity.ok(Collections.emptyMap());
 				}
 				Date reportDate = new SimpleDateFormat("dd-MM-yyyy").parse(reportDateStr.trim());
-				return ResponseEntity.ok(mcMappingEngineService.getTargetCellValuesForFormMode(formMode, reportDate, timeperiod));
+				McCellAccess access = mcCellAccessService.forSession(req.getSession(), formMode);
+				Map<String, String> values = new HashMap<>(
+						mcMappingEngineService.getTargetCellValuesForFormMode(formMode, reportDate, timeperiod));
+				values.keySet().removeIf(cell -> !access.canView(cell));
+				return ResponseEntity.ok(values);
 			} catch (Exception e) {
 				logger.warn("Error fetching mapped values for {}: {}", formMode, e.getMessage());
 				return ResponseEntity.ok(Collections.emptyMap());
@@ -4255,6 +4406,9 @@ public class RT_MC_NavigationController {
 							"RT_MC_DATA_RECORD", "Total and Mapped Cells",
 							"Recalculated " + updated.size() + " cell(s) Successfully",
 							details.length() > 1000 ? details.substring(0, 1000) : details);
+				}
+				if (!hasMappingAdminAccess(req)) {
+					updated.replaceAll((cell, value) -> ""); // the page only needs the count
 				}
 				return ResponseEntity.ok(result);
 			} catch (IllegalArgumentException e) {

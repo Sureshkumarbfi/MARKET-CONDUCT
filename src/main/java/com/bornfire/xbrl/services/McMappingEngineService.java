@@ -3,10 +3,12 @@ package com.bornfire.xbrl.services;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.sql.SQLException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
 import java.util.Deque;
@@ -801,6 +803,9 @@ public class McMappingEngineService {
 
 				cascadeRecursive(targetMode, targetCell, reportDate, timeperiod, activeRules, visited, updatedValues);
 			} catch (Exception ex) {
+				if (isDuplicateRecord(ex)) {
+					throw ex; // the transaction can no longer be saved; the user has to try again
+				}
 				logger.error("Error evaluating mapping rule {} ({}:{}): {}", rule.getRuleId(), targetMode, targetCell,
 						ex.getMessage());
 			}
@@ -1120,7 +1125,7 @@ public class McMappingEngineService {
 	}
 
 	/** Same rules as calculateColumnTotal() in RBS_MC_Reports.html. Returns null when no cell has a value yet. */
-	private String calculateTotal(String op, List<String> childValues) {
+	public String calculateTotal(String op, List<String> childValues) {
 		List<BigDecimal> numbers = new ArrayList<>();
 		boolean anyValue = false;
 		boolean hasPercent = false;
@@ -1219,10 +1224,7 @@ public class McMappingEngineService {
 
 		if (record == null) {
 			record = new RT_MC_DATA_RECORD_ENTITY();
-			synchronized (RT_MC_DATA_RECORD_REPO.class) {
-				BigDecimal maxId = dataRecordRepo.findMaxId();
-				record.setId((maxId != null ? maxId : BigDecimal.ZERO).add(BigDecimal.ONE));
-			}
+			record.setId(dataRecordRepo.nextId());
 			record.setFormMode(targetMode);
 			record.setReportDate(reportDate);
 			record.setCellName(targetCell);
@@ -1237,7 +1239,32 @@ public class McMappingEngineService {
 		record.setVerifyFlg(null);
 		record.setCroVerifyFlg(null);
 		record.setCcoVerifyFlg(null);
-		dataRecordRepo.save(record);
+		dataRecordRepo.saveAndFlush(record); // reports a duplicate record here, not at the end of the transaction
+	}
+
+	/** true when the database refused a record because another user saved the same one at the same moment (ORA-00001). */
+	public static boolean isDuplicateRecord(Throwable e) {
+		for (Throwable t = e; t != null; t = t.getCause()) {
+			if (t instanceof SQLException && ((SQLException) t).getErrorCode() == 1) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Saved values of the given cells of one table, by cell name. */
+	public Map<String, String> readCellValues(String formMode, Collection<String> cells, Date reportDate,
+			String timeperiod) {
+		String mode = safeLower(formMode);
+		Set<String> keys = new LinkedHashSet<>();
+		for (String cell : cells) {
+			keys.add(mode + ":" + safeUpper(cell));
+		}
+		Map<String, String> values = new HashMap<>();
+		for (Map.Entry<String, String> e : loadCellValues(keys, reportDate, trimToEmpty(timeperiod)).entrySet()) {
+			values.put(e.getKey().substring(mode.length() + 1), e.getValue());
+		}
+		return values;
 	}
 
 	private String formatDecimal(BigDecimal value, int scale) {
@@ -1276,7 +1303,7 @@ public class McMappingEngineService {
 		}
 	}
 
-	private Set<String> getValidColumnsForFormMode(String formMode) {
+	public Set<String> getValidColumnsForFormMode(String formMode) {
 		String mode = safeLower(formMode);
 		return validColumnCache.computeIfAbsent(mode, k -> {
 			Set<String> cols = new HashSet<>();
@@ -1354,7 +1381,7 @@ public class McMappingEngineService {
 		return map;
 	}
 
-	private Map<String, String> loadDeptAllocationsForFormMode(String formMode) {
+	public Map<String, String> loadDeptAllocationsForFormMode(String formMode) {
 		Map<String, String> allocs = new HashMap<>();
 		Set<String> tables = new LinkedHashSet<>();
 		String t1 = tableAllService.getMainTableName(formMode, "R7_X");

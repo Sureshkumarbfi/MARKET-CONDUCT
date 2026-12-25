@@ -12,8 +12,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface RT_MC_DEPARTMENT_SIGNOFF_REPO extends JpaRepository<RT_MC_DEPARTMENT_SIGNOFF_ENTITY, BigDecimal> {
 
-	@Query("SELECT COALESCE(MAX(r.id), 0) FROM RT_MC_DEPARTMENT_SIGNOFF_ENTITY r")
-	BigDecimal findMaxId();
+	/** Unique even when several users sign off at the same time (see db/oracle/RT_MC_RECORD_ID_SEQUENCES.sql). */
+	@Query(value = "SELECT RT_MC_DEPT_SIGNOFF_SEQ.NEXTVAL FROM DUAL", nativeQuery = true)
+	BigDecimal nextId();
 
 	/** Sign-off rows of one table / report date / period. */
 	List<RT_MC_DEPARTMENT_SIGNOFF_ENTITY> findByFormModeAndReportDateAndTimeperiodAndDelFlgOrderBySnoAsc(

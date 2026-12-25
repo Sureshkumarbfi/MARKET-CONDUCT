@@ -13,8 +13,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface RT_MC_DATA_RECORD_REPO extends JpaRepository<RT_MC_DATA_RECORD_ENTITY, MCReportDataRecordId> {
 
-	@Query("SELECT COALESCE(MAX(r.id), 0) FROM RT_MC_DATA_RECORD_ENTITY r")
-	BigDecimal findMaxId();
+	/** Unique even when several users save at the same time (see db/oracle/RT_MC_RECORD_ID_SEQUENCES.sql). */
+	@Query(value = "SELECT RT_MC_DATA_RECORD_SEQ.NEXTVAL FROM DUAL", nativeQuery = true)
+	BigDecimal nextId();
 
 	@Query(value = "SELECT * FROM RT_MC_DATA_RECORD WHERE REPORT_DATE = TO_DATE(:reportDate, 'DD-MM-YYYY') AND TIMEPERIOD = :timeperiod AND VERIFY_FLG = 'Y' ", nativeQuery = true)
 	List<RT_MC_DATA_RECORD_ENTITY> findByReportDateAndBranchCode(@Param("reportDate") String reportDate, @Param("timeperiod") String timeperiod);

@@ -17906,6 +17906,17 @@
 				return keys.some(k => window.MC_MAPPED_TARGETS_SET.has(String(k).trim().toUpperCase()));
 			};
 
+			// Cells of other departments: the server removed their values. true = the cell has a value in the database
+			const MC_HIDDEN_CELLS_DATA = /*[[${mcHiddenCells}]]*/ null;
+			window.MC_HIDDEN_CELLS = MC_HIDDEN_CELLS_DATA || {};
+			window.mcHasHiddenValue = function (el) {
+				return [el.getAttribute('data-cellname'), el.name, el.id].filter(Boolean)
+					.some(k => window.MC_HIDDEN_CELLS[k.trim().toUpperCase()] === true);
+			};
+			window.mcCellHasValue = function (el) {
+				return ((el.value !== undefined ? el.value : el.innerText) || '').trim() !== '' || window.mcHasHiddenValue(el);
+			};
+
 			// Total row of each table (Table 1 has a single row and Table 9 has no totals)
 			window.getMcTotalRowKey = function (formMode) {
 				const totalRows = {
@@ -19074,6 +19085,7 @@
 			const isCCO = designation.trim().toUpperCase() === 'CCO';
 			const isChecker = (roleId && (roleId.toUpperCase() === 'ADM-C' || roleId.toUpperCase() === 'USR-C'));
 			const isManager = (roleId && (roleId.toUpperCase() === 'MGR' || roleId.toUpperCase() === 'SUP-ADM'));
+			const isAdmin = (roleId && (roleId.toUpperCase() === 'ADM-M' || roleId.toUpperCase() === 'ADM-C'));
 			const globalVerifyFlg = /*[[${reportlist != null && !reportlist.isEmpty() ? reportlist[0].VERIFY_FLG : (reportlist1 != null && !reportlist1.isEmpty() ? reportlist1[0].VERIFY_FLG : '')}]]*/ '';
 			let currentEditingInput = null;
 			let currentRowCol2Value = "";
@@ -20131,6 +20143,9 @@
 						return;
 					}
 
+					// Some cells of this column belong to another department: keep the total calculated by the server
+					if (totalInput._childInputs.some(window.mcHasHiddenValue)) return;
+
 					const op = getCellConfiguredOperation(totalInput) || 'SUM';
 
 					let sum = 0;
@@ -20237,7 +20252,7 @@
 					// The total is never saved as Y or N from here. It stays yellow until CRO and CCO both verify it.
 					let finalActionType = "";
 
-					const anyChildHasValue = !!(totalInput._childInputs && totalInput._childInputs.some(ci => ((ci.value !== undefined ? ci.value : ci.innerText) || '').trim() !== ''));
+					const anyChildHasValue = !!(totalInput._childInputs && totalInput._childInputs.some(window.mcCellHasValue));
 					const fd = new FormData();
 					fd.append("formMode", formMode);
 					fd.append("reportDate", contextReportDate);
@@ -20262,6 +20277,8 @@
 							if (!res.ok) {
 								console.error("Total cell save failed with status:", res.status);
 							} else {
+								const savedTotal = res.headers.get('X-MC-Value');
+								if (savedTotal !== null) totalInput.value = savedTotal;
 								const applyInstantStyle = (bgColor, borderColor, textColor, titleTxt) => {
 									totalInput.title = titleTxt;
 									totalInput.style.color = textColor;
@@ -20416,6 +20433,17 @@
 									}
 									childInputsInCol = [];
 								} else {
+									const lastRowCellName = (inp.getAttribute('data-cellname') || inp.name || inp.id || '').toUpperCase();
+									const isLastRowMapped = r === rows.length - 1 && isCellMappedRule(lastRowCellName);
+									const isLastRowAllocated = r === rows.length - 1
+										&& (isCellAllocatedToDepartment(inp) || isCellNameAllocatedToDepartment(lastRowCellName));
+									if (isLastRowMapped || isLastRowAllocated) {
+										// Total cell without rows above it: same Checker, CRO and CCO steps as the other totals.
+										inp.dataset.isTotalCell = "true";
+										inp.dataset.mappedRule = isLastRowMapped ? "true" : "false";
+										inp.dataset.autoTotal = "false";
+										inp.dataset.deptAllocated = isLastRowAllocated ? "true" : "false";
+									}
 									childInputsInCol.push(inp);
 								}
 							}
@@ -20483,7 +20511,7 @@
 					const isExplicitNA = isTotalCell ? isNaCellOnTotal : isCellConfiguredNA(input);
 					const isUserAllowedDept = isAllowed(ptReportData1, fieldName) || isAllowed(ptReportData2, fieldName);
 					const canAccessViaChild = !isAllocatedTotal && isAutoTotal && hasAuthorizedChild;
-					const canAccessUnallocatedMapped = !isAllocatedAny && isMappedRule && !isExplicitNA;
+					const canAccessUnallocatedMapped = !isAllocatedAny && isMappedRule && !isExplicitNA && (isAdmin || isCRO || isCCO);
 					const isAuthorized = isManager || (!isNaCellOnTotal && isTotalCell && (isCRO || isCCO)) || isUserAllowedDept || canAccessViaChild || canAccessUnallocatedMapped;
 
 					if (isAuthorized) {
@@ -21401,7 +21429,15 @@
 											execActionButtons.innerHTML = '';
 											const defaultStatusMsg = document.getElementById('checker-status-msg');
 
-											if (isCRO || isCCO) {
+											if ((isCRO || isCCO) && isCellConfiguredNA(input)) {
+												if (defaultStatusMsg) {
+													defaultStatusMsg.style.display = 'inline-block';
+													const naMsg = 'Not Applicable. No verification needed.';
+													if (defaultStatusMsg.tagName === 'INPUT') defaultStatusMsg.value = naMsg;
+													else defaultStatusMsg.innerText = naMsg;
+													defaultStatusMsg.style.color = '#6c757d';
+												}
+											} else if (isCRO || isCCO) {
 												const activeRole = isCRO ? 'CRO' : 'CCO';
 												const myFlg = isCRO ? croFlg : ccoFlg;
 
@@ -21776,7 +21812,7 @@
 								const isExplicitNA = isTotal ? (isCellConfiguredNA(input) && !isAutoTotal) : isCellConfiguredNA(input);
 								const isUserAllowedDept = isAllowed(ptReportData1, fieldName) || isAllowed(ptReportData2, fieldName);
 								const canAccessViaChild = !isAllocatedTotal && isAutoTotal && (input._childInputs && input._childInputs.some(ci => isAllowed(ptReportData1, ci.getAttribute('data-cellname') || ci.name || ci.id) || isAllowed(ptReportData2, ci.getAttribute('data-cellname') || ci.name || ci.id)));
-								const canAccessUnallocatedMapped = !isAllocatedAny && isMappedRule && !isExplicitNA;
+								const canAccessUnallocatedMapped = !isAllocatedAny && isMappedRule && !isExplicitNA && (isAdmin || isCRO || isCCO);
 								const isAuthorized = isManager || (!isExplicitNA && isTotal && (isCRO || isCCO)) || isUserAllowedDept || canAccessViaChild || canAccessUnallocatedMapped;
 								if (isAuthorized) {
 									cellHasAuth = true;
@@ -22048,7 +22084,7 @@
 
 					fetch('./savedatarecord', { method: 'POST', body: formData })
 						.then(response => {
-							if (response.status === 423) return response.text().then(text => { throw Object.assign(new Error(text), { isLocked: true }); });
+							if ([403, 409, 423].includes(response.status)) return response.text().then(text => { throw Object.assign(new Error(text), { isLocked: true }); });
 							if (!response.ok) throw new Error("Network response was not ok");
 							return response.text();
 						})
@@ -22219,7 +22255,7 @@
 
 					fetch('./savedatarecord', { method: 'POST', body: formData })
 						.then(res => {
-							if (res.status === 423) return res.text().then(text => { throw Object.assign(new Error(text), { isLocked: true }); });
+							if ([403, 409, 423].includes(res.status)) return res.text().then(text => { throw Object.assign(new Error(text), { isLocked: true }); });
 							if (!res.ok) throw new Error("Failed to save CRO/CCO action");
 							return res.text();
 						})
@@ -23080,7 +23116,7 @@
 								const execRevertCheckerVerified = (croF === 'N' || ccoF === 'N') && chkF === 'Y'
 								        && !isCRO && !isCCO && !isManager;
 								if (input.dataset.autoTotal === "true" && input._childInputs && input._childInputs.length > 0) {
-									const kidHasValue = input._childInputs.some(ci => ((ci.value !== undefined ? ci.value : ci.innerText) || '').trim() !== '');
+									const kidHasValue = input._childInputs.some(window.mcCellHasValue);
 									if (!kidHasValue && !croF && !ccoF && !flag) {
 										input.title = "";
 										applyStyle('#ffffff', '#ced4da', '#495057');
@@ -23141,7 +23177,7 @@
 							const cellName = input.getAttribute('data-cellname') || input.name || input.id;
 							const isNA = isCellNotApplicable(input);
 							const isEmptyAutoTotal = input.dataset.autoTotal === "true" && input._childInputs && input._childInputs.length > 0
-								&& !input._childInputs.some(ci => ((ci.value !== undefined ? ci.value : ci.innerText) || '').trim() !== '');
+								&& !input._childInputs.some(window.mcCellHasValue);
 
 							if (!isNA && !isEmptyAutoTotal) {
 								const flag = readFlag(cellName);
@@ -24286,8 +24322,9 @@
 					}
 				}
 
-				if (isManagerView) {
-					if (mgrTable) mgrTable.style.display = "block";
+				// The saved view belongs to the browser, not to the login: makers and checkers have no manager table
+				if (isManagerView && mgrTable) {
+					mgrTable.style.display = "block";
 					if (regularTable) regularTable.style.display = "none";
 					currentTable = 'manager';
 					if (toggleBtn) toggleBtn.innerText = 'M/C View';
