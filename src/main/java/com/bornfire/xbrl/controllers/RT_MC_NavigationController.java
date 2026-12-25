@@ -3355,14 +3355,30 @@ public class RT_MC_NavigationController {
 			return n;
 		}
 
-		/** Verify progress of the department over every table (same rules as the old per-table check). */
+		/**
+	 * The department's cells its checker can verify: cells without an input on the screen, formula mapped cells
+	 * (verified by CRO/CCO) and label or remarks columns are left out, so the sign off does not wait for them.
+	 */
+	private List<String> mcsoCellsToVerify(String formMode, Set<String> deptCells) {
+		Set<String> mapped = mcMappingEngineService.getActiveTargetCellsForFormMode(formMode);
+		List<String> out = new ArrayList<>();
+		for (String c : deptCells) {
+			boolean shown = !isCellNotOnScreen(formMode, c)
+					&& (!"bankinformation".equals(formMode) || c.startsWith("R22_"));
+			if (shown && !mapped.contains(c) && !isIgnoredAutoSignOffCol(c)) out.add(c);
+		}
+		return out;
+	}
+
+	/** Verify progress of the department over every table (same rules as the old per-table check). */
 		@SuppressWarnings("unchecked")
 		private Map<String, Object> mcsoAllTablesProgress(String dept, String reportDateStr, String timeperiod) {
 			int done = 0, total = 0;
 			List<String> missing = new ArrayList<>();
 			for (Map.Entry<String, Set<String>> e : mcsoDeptCells(dept).entrySet()) {
 				if (e.getValue().isEmpty()) continue;
-				Map<String, Object> p = mcsoCellProgress(e.getKey(), reportDateStr, timeperiod, new ArrayList<>(e.getValue()));
+				Map<String, Object> p = mcsoCellProgress(e.getKey(), reportDateStr, timeperiod,
+						mcsoCellsToVerify(e.getKey(), e.getValue()));
 				total += (Integer) p.get("total");
 				done += (Integer) p.get("done");
 				for (String m : (List<String>) p.get("missing")) {
@@ -4380,7 +4396,7 @@ public class RT_MC_NavigationController {
 		@SuppressWarnings("unchecked")
 		public ResponseEntity<?> recalculateMcTotals(@RequestBody Map<String, Object> payload, HttpServletRequest req) {
 			String role = String.valueOf(req.getSession().getAttribute("ROLEID")).trim().toUpperCase();
-			if (!"USR-M".equals(role) && !"ADM-M".equals(role)) {
+			if (!"ADM-M".equals(role)) {
 				return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("error", "Access denied"));
 			}
 			try {

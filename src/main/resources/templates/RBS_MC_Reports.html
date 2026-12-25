@@ -21937,7 +21937,7 @@
 				}
 
 				const hasAutoTotalInputs = document.querySelectorAll('input[data-auto-total="true"]').length > 0;
-				if (!isChecker && !isManager && !isCRO && !isCCO
+				if (roleId && roleId.toUpperCase() === 'ADM-M' && !isCRO && !isCCO
 						&& deptValidation !== 'YES' && specialAllocation !== 'YES'
 						&& (hasAutoTotalInputs || (window.MC_MAPPED_TARGETS_SET && window.MC_MAPPED_TARGETS_SET.size > 0))) {
 					const recalcBtn = document.createElement('button');
@@ -24870,6 +24870,7 @@
 			}
 
 			function refreshButton() {
+				if (roleId !== 'USR-C') return;   // only the department checker signs off
 				const btn = ensureButton();
 				if (!btn) return;
 				postJson('./mcsignoff/status', payload())
@@ -24971,7 +24972,7 @@
 			// check after the page has finished building its cells (auto-total flags are set by the page's own script)
 			window.addEventListener('load', function () { setTimeout(refreshButton, 800); });
 			if (window.jQuery) {
-				$('#editRecordModal').on('hidden.bs.modal', function () { setTimeout(refreshButton, 600); });   // cell saved / verified -> re-check
+				$('#editRecordModal, #ccaDemoModal, #ccaAlternativeModal').on('hidden.bs.modal', function () { setTimeout(refreshButton, 600); });   // cell saved / verified -> re-check
 			}
 		});
 	</script>
