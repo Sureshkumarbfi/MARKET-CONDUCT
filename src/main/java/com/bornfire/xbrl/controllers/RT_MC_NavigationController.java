@@ -1441,6 +1441,10 @@ public class RT_MC_NavigationController {
 			if (reportDateStr != null && !reportDateStr.trim().isEmpty()) {
 				contextDate = dateFormat.parse(reportDateStr);
 			}
+			if (isCellSignedOff(formMode, contextDate, cellName, timeperiod)) {
+				return ResponseEntity.status(HttpStatus.LOCKED)
+						.body("CRO and CCO have already signed off this value. Only a Manager can revoke or revert it.");
+			}
 			String auditType;
 			String audittext;
 
@@ -1571,6 +1575,12 @@ public class RT_MC_NavigationController {
 				}
 
 				if ("N".equals(execAction)) {
+					// A revert by one of them cancels the other one's approval, so both must verify the new value
+					if ("CRO".equalsIgnoreCase(execRole) && "Y".equals(record.getCcoVerifyFlg())) {
+						record.setCcoVerifyFlg(null);
+					} else if ("CCO".equalsIgnoreCase(execRole) && "Y".equals(record.getCroVerifyFlg())) {
+						record.setCroVerifyFlg(null);
+					}
 					record.setVerifyFlg("N");
 				} else if (verifyFlg != null && !verifyFlg.trim().isEmpty()) {
 					record.setVerifyFlg(verifyFlg);
@@ -1581,6 +1591,13 @@ public class RT_MC_NavigationController {
 				record.setRemarks(execRemarks);
 
 			} else {
+				// Maker saved the cell again: an approval given for the old value is no longer valid
+				if ("Y".equals(record.getCroVerifyFlg())) {
+					record.setCroVerifyFlg(null);
+				}
+				if ("Y".equals(record.getCcoVerifyFlg())) {
+					record.setCcoVerifyFlg(null);
+				}
 				if ("REVOKE_CHECKER".equals(verifyFlg)) {
 					record.setVerifyFlg(null);
 					record.setModifyFlg(modifyFlg);
@@ -1612,9 +1629,11 @@ public class RT_MC_NavigationController {
 				record.setRemarks(remarks);
 			}
 
+			// CRO/CCO only verify or revert; they never change the maker's attachments
+			boolean isExecAction = execRole != null && !execRole.trim().isEmpty();
 			List<Integer> keptSlots = (retainedFiles != null) ? retainedFiles : new ArrayList<>();
 			for (int i = 1; i <= 10; i++) {
-				if (!keptSlots.contains(i)) {
+				if (!isExecAction && !keptSlots.contains(i)) {
 					Method setNameMethod = RT_MC_DATA_RECORD_ENTITY.class.getMethod("setFileName" + i, String.class);
 					Method setDataMethod = RT_MC_DATA_RECORD_ENTITY.class.getMethod("setFileData" + i, byte[].class);
 					setNameMethod.invoke(record, (String) null);
@@ -1721,6 +1740,7 @@ public class RT_MC_NavigationController {
 
 			Map<String, Object> response = new HashMap<>();
 			response.put("currentRecord", record);
+			response.put("signedOff", isCellSignedOff(formMode, reportDate, cellName, timeperiod));
 			
 			if (record == null && "conductcultureassessment".equalsIgnoreCase(formMode)) {
 				RecordMetadataProjection pastRecord = rT_MC_DATA_RECORD_REPO
@@ -2213,6 +2233,12 @@ public class RT_MC_NavigationController {
 
 			if (requiredCount == 0) {
 				// Nobody has anything to verify: the table counts as done only when that is because it is Not Applicable
+				// (a formula mapped cell that is not set as Not Applicable still needs CRO/CCO)
+				for (String mapped : mcMappingEngineService.getActiveTargetCellsForFormMode(normalizedMode)) {
+					if (!isNaDeptConfig(deptMap.get(mapped))) {
+						return false;
+					}
+				}
 				return hasNaCell && !hasApplicableTotal;
 			}
 
@@ -4195,5 +4221,182 @@ public class RT_MC_NavigationController {
 				return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
 						.body(Collections.singletonMap("error", "Failed to apply rule: " + e.getMessage()));
 			}
+		}
+
+		/** "Recalculate Totals" button: recalculates the function totals of this table and all mapped cells from the DB. */
+		@PostMapping("/recalculateMcTotals")
+		@ResponseBody
+		@SuppressWarnings("unchecked")
+		public ResponseEntity<?> recalculateMcTotals(@RequestBody Map<String, Object> payload, HttpServletRequest req) {
+			String role = String.valueOf(req.getSession().getAttribute("ROLEID")).trim().toUpperCase();
+			if (!"USR-M".equals(role) && !"ADM-M".equals(role)) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("error", "Access denied"));
+			}
+			try {
+				String formMode = String.valueOf(payload.get("formMode"));
+				String reportDateStr = String.valueOf(payload.get("reportDate")).trim();
+				String timeperiod = String.valueOf(payload.get("timeperiod")).trim();
+				Date reportDate = new SimpleDateFormat("dd-MM-yyyy").parse(reportDateStr);
+
+				List<String> signedOff = jdbcTemplate.queryForList(
+						"SELECT ENTITY_FLG FROM RT_MC_TABLE1 WHERE REPORT_DATE = TO_DATE(?, 'DD-MM-YYYY') AND BRANCH_CODE = ?",
+						String.class, reportDateStr, timeperiod);
+				if (signedOff.contains("Y")) {
+					return ResponseEntity.status(HttpStatus.CONFLICT).body(Collections.singletonMap("error",
+							"The final sign off is already done for this period, so the values cannot be recalculated."));
+				}
+
+				Map<String, Object> result = mcMappingEngineService.recalculateTable(formMode,
+						(List<Map<String, Object>>) payload.get("totals"), reportDate, timeperiod);
+				Map<String, String> updated = (Map<String, String>) result.get("updated");
+				if (!updated.isEmpty()) {
+					String details = updated.toString();
+					auditService.auditMCEntitymanual("RECALCULATE", reportDateStr, rT_MC_TABLE_Service.screenName(formMode),
+							"RT_MC_DATA_RECORD", "Total and Mapped Cells",
+							"Recalculated " + updated.size() + " cell(s) Successfully",
+							details.length() > 1000 ? details.substring(0, 1000) : details);
+				}
+				return ResponseEntity.ok(result);
+			} catch (IllegalArgumentException e) {
+				return ResponseEntity.badRequest().body(Collections.singletonMap("error", e.getMessage()));
+			} catch (Exception e) {
+				logger.error("Error recalculating totals", e);
+				return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+						.body(Collections.singletonMap("error", "Failed to recalculate the totals."));
+			}
+		}
+
+		/**
+		 * true when both CRO and CCO verified the cell, or verified the auto-calculated total of its column. Nobody can
+		 * change, verify, revert or revoke such a cell until a manager unlocks it (see managerSignOffUnlock).
+		 */
+		private boolean isCellSignedOff(String formMode, Date reportDate, String cellName, String timeperiod) {
+			if (formMode == null || reportDate == null || cellName == null || timeperiod == null) {
+				return false;
+			}
+			String cell = cellName.trim().toUpperCase();
+			if (hasBothExecApprovals(formMode, reportDate, cell, timeperiod)) {
+				return true;
+			}
+			int totalRow = getTotalRowNumber(formMode.trim());
+			if (totalRow <= 0 || !cell.matches("R\\d+_\\w+") || cell.startsWith("R" + totalRow + "_")) {
+				return false;
+			}
+			String totalCell = "R" + totalRow + "_" + cell.replaceFirst("^R\\d+_", "");
+			return hasBothExecApprovals(formMode, reportDate, totalCell, timeperiod) && isAutoTotalCell(formMode, totalCell);
+		}
+
+		private boolean hasBothExecApprovals(String formMode, Date reportDate, String cell, String timeperiod) {
+			List<?> rows = entityManager
+					.createQuery("SELECT r.croVerifyFlg, r.ccoVerifyFlg FROM RT_MC_DATA_RECORD_ENTITY r"
+							+ " WHERE r.formMode = :formMode AND r.reportDate = :reportDate AND r.timeperiod = :timeperiod"
+							+ " AND UPPER(r.cellName) = :cell ORDER BY r.id DESC")
+					.setParameter("formMode", formMode).setParameter("reportDate", reportDate)
+					.setParameter("timeperiod", timeperiod).setParameter("cell", cell).setMaxResults(1).getResultList();
+			if (rows.isEmpty()) {
+				return false;
+			}
+			Object[] flags = (Object[]) rows.get(0);
+			return "Y".equals(flags[0]) && "Y".equals(flags[1]);
+		}
+
+		/** A total that is calculated from the cells above it: not allotted to a department and not formula mapped. */
+		private boolean isAutoTotalCell(String formMode, String totalCell) {
+			String mode = formMode.trim().toLowerCase();
+			String table = rT_MC_TABLE_Service.getMainTableName(mode, totalCell);
+			if ("bankinformation".equals(mode) || !totalCell.matches("R\\d+_\\w+") || table == null
+					|| !table.matches("RT_MC_TABLE[0-9_]+")
+					|| mcMappingEngineService.getActiveTargetCellsForFormMode(mode).contains(totalCell)) {
+				return false;
+			}
+			List<String> config = jdbcTemplate.queryForList(
+					"SELECT " + totalCell + " FROM " + table + " WHERE BRANCH_CODE = 'DEPT'", String.class);
+			String value = config.isEmpty() || config.get(0) == null ? "" : config.get(0).trim();
+			return "-".equals(value) || isNaDeptConfig(value) || isCalcOpOnlyDeptConfig(value);
+		}
+
+		/**
+		 * Manager unlocks a value that CRO and CCO signed off. REVOKE removes both approvals, so CRO and CCO must verify
+		 * again. REVERT also sends the value (for a calculated total: the cells above it) back to the maker.
+		 */
+		@PostMapping("/managerSignOffUnlock")
+		@Transactional
+		public ResponseEntity<String> managerSignOffUnlock(@RequestParam("formMode") String formMode,
+				@RequestParam("reportDate") String reportDateStr, @RequestParam("timeperiod") String timeperiod,
+				@RequestParam("cellName") String cellName, @RequestParam("action") String action,
+				@RequestParam("remarks") String remarks, HttpServletRequest req) throws java.text.ParseException {
+
+			String role = String.valueOf(req.getSession().getAttribute("ROLEID")).trim().toUpperCase();
+			if (!"MGR".equals(role) && !"SUP-ADM".equals(role)) {
+				return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Only a Manager can revoke or revert a signed off value.");
+			}
+			boolean revert = "REVERT".equals(action);
+			if ((!revert && !"REVOKE".equals(action)) || remarks.trim().isEmpty()) {
+				return ResponseEntity.badRequest().body("Action and remarks are required.");
+			}
+			Date reportDate = new SimpleDateFormat("dd-MM-yyyy").parse(reportDateStr.trim());
+			String cell = cellName.trim().toUpperCase();
+			if (!hasBothExecApprovals(formMode, reportDate, cell, timeperiod)) {
+				return ResponseEntity.status(HttpStatus.CONFLICT)
+						.body("This value is not signed off by both CRO and CCO. Please refresh the page.");
+			}
+			if (revert && mcMappingEngineService.getActiveTargetCellsForFormMode(formMode).contains(cell)) {
+				return ResponseEntity.badRequest().body("A formula mapped value has no maker to revert to. Use Revoke.");
+			}
+			List<String> finalSignOff = jdbcTemplate.queryForList(
+					"SELECT ENTITY_FLG FROM RT_MC_TABLE1 WHERE REPORT_DATE = TO_DATE(?, 'DD-MM-YYYY') AND BRANCH_CODE = ?",
+					String.class, reportDateStr.trim(), timeperiod);
+			if (finalSignOff.contains("Y")) {
+				return ResponseEntity.status(HttpStatus.CONFLICT).body("The final sign off is already done for this period.");
+			}
+
+			List<String> revertCells = new ArrayList<>();
+			revertCells.add(cell);
+			if (revert && isAutoTotalCell(formMode, cell)) {
+				String suffix = cell.replaceFirst("^R\\d+_", "");
+				List<?> names = entityManager
+						.createQuery("SELECT DISTINCT UPPER(r.cellName) FROM RT_MC_DATA_RECORD_ENTITY r"
+								+ " WHERE r.formMode = :formMode AND r.reportDate = :reportDate"
+								+ " AND r.timeperiod = :timeperiod AND r.verifyFlg = 'Y'")
+						.setParameter("formMode", formMode).setParameter("reportDate", reportDate)
+						.setParameter("timeperiod", timeperiod).getResultList();
+				for (Object n : names) {
+					if (!cell.equals(n) && String.valueOf(n).replaceFirst("^R\\d+_", "").equals(suffix)) {
+						revertCells.add(String.valueOf(n));
+					}
+				}
+			}
+
+			entityManager
+					.createQuery("UPDATE RT_MC_DATA_RECORD_ENTITY r SET r.croVerifyFlg = null, r.ccoVerifyFlg = null"
+							+ " WHERE r.formMode = :formMode AND r.reportDate = :reportDate AND r.timeperiod = :timeperiod"
+							+ " AND UPPER(r.cellName) = :cell")
+					.setParameter("formMode", formMode).setParameter("reportDate", reportDate)
+					.setParameter("timeperiod", timeperiod).setParameter("cell", cell).executeUpdate();
+			if (revert) {
+				entityManager
+						.createQuery("UPDATE RT_MC_DATA_RECORD_ENTITY r SET r.verifyFlg = 'N', r.remarks = :remarks"
+								+ " WHERE r.formMode = :formMode AND r.reportDate = :reportDate"
+								+ " AND r.timeperiod = :timeperiod AND UPPER(r.cellName) IN (:cells)")
+						.setParameter("remarks", "Reverted by Manager: " + remarks.trim())
+						.setParameter("formMode", formMode).setParameter("reportDate", reportDate)
+						.setParameter("timeperiod", timeperiod).setParameter("cells", revertCells).executeUpdate();
+			}
+
+			// The table is no longer fully verified, so its tick mark is removed
+			Set<String> tables = new LinkedHashSet<>(Arrays.asList(rT_MC_TABLE_Service.getMainTableName(formMode, "R7_X"),
+					rT_MC_TABLE_Service.getMainTableName(formMode, "R99_X")));
+			for (String table : tables) {
+				entityManager
+						.createNativeQuery("UPDATE " + table + " SET VERIFY_FLG = NULL WHERE REPORT_DATE = :reportDate"
+								+ " AND BRANCH_CODE = :timeperiod AND VERIFY_FLG = 'Y'")
+						.setParameter("reportDate", new java.sql.Date(reportDate.getTime()))
+						.setParameter("timeperiod", timeperiod).executeUpdate();
+			}
+
+			auditService.auditMCEntitymanual("MANAGER " + action, reportDateStr, rT_MC_TABLE_Service.screenName(formMode),
+					rT_MC_TABLE_Service.getMainTableName(formMode, cell) + " & RT_MC_DATA_RECORD", cell,
+					"Manager " + (revert ? "Reverted" : "Revoked") + " the CRO/CCO Sign Off Successfully", remarks.trim());
+			return ResponseEntity.ok(revert ? "Value reverted." : "Sign off revoked.");
 		}
 }

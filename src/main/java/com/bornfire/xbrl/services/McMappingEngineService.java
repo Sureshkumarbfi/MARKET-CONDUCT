@@ -866,13 +866,348 @@ public class McMappingEngineService {
 		return null;
 	}
 
+	/**
+	 * Recalculates every active mapping rule and the given auto-calculated totals from the values currently in the DB.
+	 * Totals and mapped cells can feed each other, so it repeats until nothing changes. Only values that really changed
+	 * are saved. A value signed off by both CRO and CCO is not changed here; it is reported under "signedOff".
+	 *
+	 * @param totals one entry per total cell: "cell", "op" (SUM, MAX, ...) and "children" (the cells above it)
+	 */
+	@Transactional
+	public Map<String, Object> recalculateTable(String formMode, List<Map<String, Object>> totals, Date reportDate,
+			String timeperiod) {
+		String mode = safeLower(formMode);
+		String period = trimToEmpty(timeperiod);
+		if (!FORM_MODE_LABELS.containsKey(mode) || reportDate == null || period.isEmpty()) {
+			throw new IllegalArgumentException("Table, Report Date and Timeperiod are required.");
+		}
+
+		List<RT_MC_MAPPING_RULES_ENTITY> rules = safeLoadActiveRules();
+		Set<String> mappedTargets = new HashSet<>();
+		Set<String> needed = new LinkedHashSet<>();
+		for (RT_MC_MAPPING_RULES_ENTITY rule : rules) {
+			String key = safeLower(rule.getTargetFormMode()) + ":" + safeUpper(rule.getTargetCell());
+			mappedTargets.add(key);
+			needed.add(key);
+			needed.addAll(extractTokens(rule.getFormulaExpr()));
+		}
+
+		Map<String, String> totalOps = new LinkedHashMap<>();
+		Map<String, List<String>> totalChildren = new LinkedHashMap<>();
+		if (totals != null) {
+			for (Map<String, Object> t : totals) {
+				String cell = safeUpper(asString(t.get("cell")));
+				if (!isValidField(mode, cell) || !isSummaryRow(mode, cell.substring(0, cell.indexOf('_')))
+						|| mappedTargets.contains(mode + ":" + cell) || !(t.get("children") instanceof List)) {
+					continue;
+				}
+				List<String> children = new ArrayList<>();
+				for (Object c : (List<?>) t.get("children")) {
+					String child = safeUpper(asString(c));
+					if (isValidField(mode, child) && !child.equals(cell)) {
+						children.add(mode + ":" + child);
+					}
+				}
+				if (!children.isEmpty()) {
+					totalOps.put(cell, safeUpper(asString(t.get("op"))));
+					totalChildren.put(cell, children);
+					needed.add(mode + ":" + cell);
+					needed.addAll(children);
+				}
+			}
+		}
+
+		Map<String, String> values = loadCellValues(needed, reportDate, period);
+		Map<String, String> savedRecords = new HashMap<>();
+		Set<String> signedOff = new HashSet<>();
+		Set<String> skipped = new LinkedHashSet<>();
+		Set<String> modes = new LinkedHashSet<>();
+		modes.add(mode);
+		for (String key : mappedTargets) {
+			modes.add(key.substring(0, key.indexOf(':')));
+		}
+		for (String m : modes) {
+			loadSavedRecordValues(m, reportDate, period, savedRecords, signedOff);
+		}
+
+		Map<String, String> updated = new LinkedHashMap<>();
+		Set<String> failedRules = new LinkedHashSet<>();
+		boolean changed = true;
+		for (int pass = 0; changed; pass++) {
+			if (pass >= 20) {
+				// rolls everything back
+				throw new IllegalArgumentException(
+						"The formulas and totals depend on each other in a loop. Please check the formula mappings.");
+			}
+			changed = false;
+
+			for (RT_MC_MAPPING_RULES_ENTITY rule : rules) {
+				String targetMode = safeLower(rule.getTargetFormMode());
+				String targetCell = safeUpper(rule.getTargetCell());
+				String key = targetMode + ":" + targetCell;
+				if (!values.containsKey(key)) {
+					continue; // this table has no data for the period
+				}
+				boolean anyInput = false;
+				for (String token : extractTokens(rule.getFormulaExpr())) {
+					anyInput = anyInput || !trimToEmpty(values.get(token)).isEmpty();
+				}
+				if (!anyInput && trimToEmpty(values.get(key)).isEmpty()) {
+					continue; // nothing entered yet
+				}
+				String newValue;
+				try {
+					int scale = normalizeScale(rule.getRoundScale());
+					newValue = formatDecimal(evaluateWithValues(rule.getFormulaExpr(), values, scale), scale);
+				} catch (Exception ex) {
+					logger.warn("Recalculate: rule {} failed: {}", rule.getRuleId(), ex.getMessage());
+					failedRules.add(rule.getRuleId());
+					continue;
+				}
+				if (needsSave(key, newValue, values, savedRecords)) {
+					if (signedOff.contains(key)) {
+						skipped.add(key);
+						continue;
+					}
+					persistMappedTarget(targetMode, targetCell, newValue, reportDate, period);
+					values.put(key, newValue);
+					savedRecords.put(key, newValue);
+					updated.put(key, newValue);
+					changed = true;
+				}
+			}
+
+			for (Map.Entry<String, List<String>> e : totalChildren.entrySet()) {
+				String key = mode + ":" + e.getKey();
+				if (!values.containsKey(key)) {
+					continue;
+				}
+				List<String> childValues = new ArrayList<>();
+				for (String child : e.getValue()) {
+					childValues.add(values.get(child));
+				}
+				String newValue = calculateTotal(totalOps.get(e.getKey()), childValues);
+				if (newValue != null && needsSave(key, newValue, values, savedRecords)) {
+					if (signedOff.contains(key)) {
+						skipped.add(key);
+						continue;
+					}
+					persistCalculatedCell(mode, e.getKey(), newValue, reportDate, period, "System Auto-Calculation");
+					values.put(key, newValue);
+					savedRecords.put(key, newValue);
+					updated.put(key, newValue);
+					changed = true;
+				}
+			}
+		}
+
+		// A table that got a new value is no longer fully verified, so its tick mark is removed
+		Set<String> changedModes = new LinkedHashSet<>();
+		for (String key : updated.keySet()) {
+			changedModes.add(key.substring(0, key.indexOf(':')));
+		}
+		for (String m : changedModes) {
+			Set<String> tables = new LinkedHashSet<>(
+					Arrays.asList(tableAllService.getMainTableName(m, "R7_X"), tableAllService.getMainTableName(m, "R99_X")));
+			for (String table : tables) {
+				entityManager
+						.createNativeQuery("UPDATE " + table + " SET VERIFY_FLG = NULL WHERE REPORT_DATE = :reportDate"
+								+ " AND BRANCH_CODE = :timeperiod AND VERIFY_FLG = 'Y'")
+						.setParameter("reportDate", new java.sql.Date(reportDate.getTime()))
+						.setParameter("timeperiod", period).executeUpdate();
+			}
+		}
+
+		Map<String, Object> out = new LinkedHashMap<>();
+		out.put("updated", updated);
+		out.put("failedRules", failedRules);
+		out.put("signedOff", skipped);
+		return out;
+	}
+
+	/** Current DB values by "mode:CELL". Cells of a table that has no row for the period are left out. */
+	private Map<String, String> loadCellValues(Set<String> keys, Date reportDate, String timeperiod) {
+		Map<String, List<String>> keysByTable = new LinkedHashMap<>();
+		for (String key : keys) {
+			String mode = key.substring(0, key.indexOf(':'));
+			String cell = key.substring(key.indexOf(':') + 1);
+			if (isValidField(mode, cell)) {
+				keysByTable.computeIfAbsent(tableAllService.getMainTableName(mode, cell), k -> new ArrayList<>()).add(key);
+			}
+		}
+		Map<String, String> values = new HashMap<>();
+		for (Map.Entry<String, List<String>> e : keysByTable.entrySet()) {
+			List<String> tableKeys = e.getValue();
+			for (int from = 0; from < tableKeys.size(); from += 400) {
+				List<String> part = tableKeys.subList(from, Math.min(from + 400, tableKeys.size()));
+				StringBuilder sql = new StringBuilder("SELECT BRANCH_CODE");
+				for (String key : part) {
+					sql.append(", ").append(key.substring(key.indexOf(':') + 1));
+				}
+				sql.append(" FROM ").append(e.getKey())
+						.append(" WHERE REPORT_DATE = :reportDate AND BRANCH_CODE = :timeperiod");
+				List<?> rows = entityManager.createNativeQuery(sql.toString())
+						.setParameter("reportDate", new java.sql.Date(reportDate.getTime()))
+						.setParameter("timeperiod", timeperiod).getResultList();
+				if (rows.isEmpty()) {
+					break;
+				}
+				Object[] row = (Object[]) rows.get(0);
+				for (int i = 0; i < part.size(); i++) {
+					values.put(part.get(i), row[i + 1] == null ? "" : row[i + 1].toString());
+				}
+			}
+		}
+		return values;
+	}
+
+	/** Latest RT_MC_DATA_RECORD entry of each cell by "mode:CELL": its value, and whether both CRO and CCO verified it. */
+	private void loadSavedRecordValues(String mode, Date reportDate, String timeperiod, Map<String, String> into,
+			Set<String> signedOff) {
+		List<?> rows = entityManager
+				.createQuery("SELECT r.cellName, r.dataValue, r.croVerifyFlg, r.ccoVerifyFlg"
+						+ " FROM RT_MC_DATA_RECORD_ENTITY r WHERE r.formMode = :formMode"
+						+ " AND r.reportDate = :reportDate AND r.timeperiod = :timeperiod ORDER BY r.id")
+				.setParameter("formMode", mode).setParameter("reportDate", reportDate)
+				.setParameter("timeperiod", timeperiod).getResultList();
+		for (Object o : rows) {
+			Object[] row = (Object[]) o;
+			if (row[0] != null) {
+				String key = mode + ":" + safeUpper(row[0].toString());
+				into.put(key, row[1] == null ? "" : row[1].toString());
+				if ("Y".equals(row[2]) && "Y".equals(row[3])) {
+					signedOff.add(key);
+				} else {
+					signedOff.remove(key);
+				}
+			}
+		}
+	}
+
+	private boolean needsSave(String key, String newValue, Map<String, String> values, Map<String, String> savedRecords) {
+		return !savedRecords.containsKey(key) || !isSameValue(values.get(key), newValue)
+				|| !isSameValue(savedRecords.get(key), newValue);
+	}
+
+	/** "1,200.00" and "1200" are the same value; "5%" and "5" are not. */
+	private boolean isSameValue(String a, String b) {
+		String x = trimToEmpty(a);
+		String y = trimToEmpty(b);
+		if (x.equalsIgnoreCase(y)) {
+			return true;
+		}
+		if (x.contains("%") != y.contains("%")) {
+			return false;
+		}
+		try {
+			return new BigDecimal(x.replace(",", "").replace("%", "").trim())
+					.compareTo(new BigDecimal(y.replace(",", "").replace("%", "").trim())) == 0;
+		} catch (NumberFormatException e) {
+			return false;
+		}
+	}
+
+	private BigDecimal evaluateWithValues(String formulaExpr, Map<String, String> values, int scale) {
+		Matcher m = TOKEN_PATTERN.matcher(formulaExpr);
+		StringBuffer resolved = new StringBuffer();
+		while (m.find()) {
+			BigDecimal num = parseNumericValue(values.get(safeLower(m.group(1)) + ":" + safeUpper(m.group(2))));
+			String replacement = num.signum() < 0 ? "(" + num.toPlainString() + ")" : num.toPlainString();
+			m.appendReplacement(resolved, Matcher.quoteReplacement(replacement));
+		}
+		m.appendTail(resolved);
+		return new SafeMathParser(resolved.toString(), scale).parse();
+	}
+
+	/** Same rules as calculateColumnTotal() in RBS_MC_Reports.html. Returns null when no cell has a value yet. */
+	private String calculateTotal(String op, List<String> childValues) {
+		List<BigDecimal> numbers = new ArrayList<>();
+		boolean anyValue = false;
+		boolean hasPercent = false;
+		boolean hasNotApplicable = false;
+		boolean hasNotAvailable = false;
+		for (String raw : childValues) {
+			String val = trimToEmpty(raw);
+			if (val.isEmpty()) {
+				continue;
+			}
+			anyValue = true;
+			if ("not applicable".equalsIgnoreCase(val)) {
+				hasNotApplicable = true;
+			} else if ("not available".equalsIgnoreCase(val)) {
+				hasNotAvailable = true;
+			} else if (!"-".equals(val)) {
+				hasPercent = hasPercent || val.contains("%");
+				try {
+					numbers.add(new BigDecimal(val.replace(",", "").replace("%", "").trim()));
+				} catch (NumberFormatException ignored) {
+					// text is not part of the total
+				}
+			}
+		}
+		if (!anyValue) {
+			return null;
+		}
+		if (numbers.isEmpty()) {
+			return hasNotAvailable ? "Not Available" : (hasNotApplicable ? "Not Applicable" : "0");
+		}
+
+		Collections.sort(numbers);
+		int n = numbers.size();
+		BigDecimal sum = BigDecimal.ZERO;
+		for (BigDecimal num : numbers) {
+			sum = sum.add(num);
+		}
+		BigDecimal result;
+		switch (op) {
+		case "MAX":
+			result = numbers.get(n - 1);
+			break;
+		case "MIN":
+			result = numbers.get(0);
+			break;
+		case "AVG":
+			result = sum.divide(BigDecimal.valueOf(n), 10, RoundingMode.HALF_UP);
+			break;
+		case "COUNT":
+			result = BigDecimal.valueOf(n);
+			break;
+		case "MEDIAN":
+			result = n % 2 != 0 ? numbers.get(n / 2)
+					: numbers.get(n / 2 - 1).add(numbers.get(n / 2)).divide(BigDecimal.valueOf(2));
+			break;
+		default:
+			result = sum;
+		}
+		result = result.setScale(2, RoundingMode.HALF_UP);
+		if (result.remainder(BigDecimal.ONE).signum() == 0) {
+			result = result.setScale(0);
+		}
+		return result.toPlainString() + (hasPercent ? "%" : "");
+	}
+
 	private void persistMappedTarget(String targetMode, String targetCell, String newValue, Date reportDate,
 			String timeperiod) {
+		persistCalculatedCell(targetMode, targetCell, newValue, reportDate, timeperiod, "System Auto-Mapping");
+	}
+
+	/** Saves a calculated value and asks for CRO/CCO verification again. */
+	private void persistCalculatedCell(String targetMode, String targetCell, String newValue, Date reportDate,
+			String timeperiod, String source) {
 		if (!SAFE_IDENT.matcher(targetCell).matches()) {
 			return;
 		}
 		String mainTable = tableAllService.getMainTableName(targetMode, targetCell);
 		if (mainTable == null || !SAFE_IDENT.matcher(mainTable).matches()) {
+			return;
+		}
+
+		RT_MC_DATA_RECORD_ENTITY record = dataRecordRepo
+				.findTopByFormModeAndReportDateAndCellNameAndTimeperiodOrderByIdDesc(targetMode, reportDate, targetCell,
+						timeperiod);
+		// Same value as before (e.g. only a source cell was verified): keep the CRO/CCO approvals
+		if (record != null && isSameValue(record.getDataValue(), newValue)
+				&& isSameValue(readCellRawValue(targetMode, targetCell, reportDate, timeperiod), newValue)) {
 			return;
 		}
 
@@ -882,9 +1217,6 @@ public class McMappingEngineService {
 				.setParameter("reportDate", new java.sql.Date(reportDate.getTime()))
 				.setParameter("timeperiod", timeperiod).executeUpdate();
 
-		RT_MC_DATA_RECORD_ENTITY record = dataRecordRepo
-				.findTopByFormModeAndReportDateAndCellNameAndTimeperiodOrderByIdDesc(targetMode, reportDate, targetCell,
-						timeperiod);
 		if (record == null) {
 			record = new RT_MC_DATA_RECORD_ENTITY();
 			synchronized (RT_MC_DATA_RECORD_REPO.class) {
@@ -899,7 +1231,7 @@ public class McMappingEngineService {
 			record.setRowCol2Value("Total");
 			record.setTimeperiod(timeperiod);
 		}
-		record.setSource("System Auto-Mapping");
+		record.setSource(source);
 		record.setDataValue(newValue);
 		record.setModifyFlg("C");
 		record.setVerifyFlg(null);

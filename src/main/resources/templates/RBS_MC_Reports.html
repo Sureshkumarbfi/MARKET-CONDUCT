@@ -17906,6 +17906,15 @@
 				return keys.some(k => window.MC_MAPPED_TARGETS_SET.has(String(k).trim().toUpperCase()));
 			};
 
+			// Total row of each table (Table 1 has a single row and Table 9 has no totals)
+			window.getMcTotalRowKey = function (formMode) {
+				const totalRows = {
+					bankconsumers: 'R22', complaints: 'R22', retailproducts: 'R22', bankemployee: 'R12',
+					trainings: 'R12', additionalinformation: 'R23', islamicbanking: 'R24'
+				};
+				return totalRows[String(formMode || '').trim().toLowerCase()] || '';
+			};
+
 			window.MC_DEPT_VALIDATION_MODE = (dataType && dataType.trim().toUpperCase() === 'YES');
 			window.MC_SPECIAL_ALLOC_MODE = (specialAllocFlag && specialAllocFlag.trim().toUpperCase() === 'YES');
 			window.MC_SPECIAL_ROW_RULES = {};
@@ -17977,6 +17986,16 @@
 						}
 					}
 
+					// Functions (SUM, MAX, ...) work only on the total row, and only when there are cells above to calculate
+					const calcOpNames = ((DB_CALC_OPERATIONS && DB_CALC_OPERATIONS.length > 0) ? DB_CALC_OPERATIONS : ['SUM', 'MAX', 'AVG', 'MIN'])
+						.map(op => String(op).trim().toUpperCase());
+					const functionTotalRowKey = window.getMcTotalRowKey(new URLSearchParams(window.location.search).get('formmode'));
+					const rowsPerColumn = {};
+					document.querySelectorAll('.input-and-select').forEach(input => {
+						const m = (input.getAttribute('data-cellname') || input.name || input.id || '').toUpperCase().match(/^(R\d+)_(.+)$/);
+						if (m) (rowsPerColumn[m[2]] = rowsPerColumn[m[2]] || new Set()).add(m[1]);
+					});
+
 					document.querySelectorAll('.input-and-select').forEach(input => {
 						if (input.dataset.transformed === "true") return;
 
@@ -18000,8 +18019,15 @@
 						const rowAllocMode = (rowKey && window.MC_SPECIAL_ROW_RULES && window.MC_SPECIAL_ROW_RULES[rowKey])
 							? window.MC_SPECIAL_ROW_RULES[rowKey]
 							: 'BOTH';
-						const allowDept = rowAllocMode === 'DEPT' || rowAllocMode === 'BOTH';
-						const allowFunc = rowAllocMode === 'FUNC' || rowAllocMode === 'BOTH';
+						const columnRows = rowsPerColumn[cellIdentifier.replace(/^R\d+_/, '')];
+						const isFunctionTotal = rowKey !== '' && rowKey === functionTotalRowKey && !!columnRows && columnRows.size > 1;
+						const allowFunc = isFunctionTotal && (rowAllocMode === 'FUNC' || rowAllocMode === 'BOTH');
+						const allowDept = !isFunctionTotal || rowAllocMode === 'DEPT' || rowAllocMode === 'BOTH';
+						// A function saved earlier on a cell that cannot use it is cleared (Cancel brings it back)
+						if (!isFunctionTotal && input.value.trim() !== ''
+							&& input.value.split(',').every(v => calcOpNames.includes(v.trim().toUpperCase()))) {
+							input.value = '';
+						}
 
 						if (allowDept) {
 							const allLabel = document.createElement('label');
@@ -18804,6 +18830,8 @@
 									if (!cellContent) cellContent = document.querySelector(`.select-content[data-owner="${cellDropdown.id}"]`);
 
 									if (cellContent) {
+										// Functions are only for total cells; leave the other selected cells as they are
+										if (isCalcCb && !cellContent.querySelector('.select-calc-cb')) return;
 										if (isAllCb && isChecked) {
 											cellContent.querySelectorAll('input[type="checkbox"]:not(.select-all-cb)').forEach(cb => {
 												if (cb.classList.contains('select-na-cb') || cb.classList.contains('select-calc-cb')) cb.checked = false;
@@ -21078,6 +21106,8 @@
 											}
 										}
 
+										if (data.signedOff) makerIsLocked = true;
+
 										if (cur) {
 											document.getElementById('modal-input-val').value = cur.dataValue !== null ? cur.dataValue : ((input.value !== undefined) ? input.value : (input.innerText ? input.innerText.trim() : ""));
 											document.getElementById('modal-justification-val').value = cur.justification || '';
@@ -21450,6 +21480,69 @@
 											execActionButtons.innerHTML = '';
 										}
 
+										if (data.signedOff) {
+											// CRO and CCO both verified: read only for everybody, only a manager can unlock it
+											['modal-input-val', 'modal-justification-val', 'modal-checker-justification-val', 'modal-source-val',
+												'modal-remarks-val', 'modal-cro-remarks-val', 'modal-cco-remarks-val'].forEach(id => {
+													const el = document.getElementById(id);
+													if (el) el.readOnly = true;
+												});
+											['modal-na-btn', 'modal-nav-btn', 'modal-save-btn', 'modal-proceed-btn', 'modal-verify-btn',
+												'modal-revert-btn', 'modal-revoke-btn'].forEach(id => {
+													const el = document.getElementById(id);
+													if (el) el.style.display = 'none';
+												});
+											execActionButtons.innerHTML = '';
+
+											const isSignedCell = !!cur && cur.croVerifyFlg === 'Y' && cur.ccoVerifyFlg === 'Y';
+											const lockMsg = document.getElementById('checker-status-msg');
+											if (lockMsg) {
+												lockMsg.style.display = 'inline-block';
+												lockMsg.style.color = '#28a745';
+												lockMsg.innerText = !isManager
+													? 'Signed off by CRO & CCO. Locked.'
+													: (isSignedCell ? 'Signed off by CRO & CCO.' : 'Signed off by CRO & CCO. Open the total cell to revoke or revert.');
+											}
+
+											if (isManager && isSignedCell) {
+												execActionButtons.style.display = 'inline-flex';
+												execActionButtons.innerHTML = '<button type="button" id="btn-mgr-unlock-revoke" class="btn btn-secondary">Manager Revoke</button>'
+													+ (isCurrentMappedRule ? '' : '<button type="button" id="btn-mgr-unlock-revert" class="btn btn-danger">Manager Revert</button>');
+												const bindUnlockBtn = (id, action, question) => {
+													const btn = document.getElementById(id);
+													if (!btn) return;
+													btn.onclick = function () {
+														const remarks = prompt(question);
+														if (remarks === null) return;
+														if (remarks.trim() === '') {
+															alert('Remarks are mandatory.');
+															return;
+														}
+														const fd = new FormData();
+														fd.append('formMode', formMode);
+														fd.append('reportDate', contextReportDate);
+														fd.append('timeperiod', timeperiod);
+														fd.append('cellName', cellName);
+														fd.append('action', action);
+														fd.append('remarks', remarks.trim());
+														execActionButtons.querySelectorAll('button').forEach(b => { b.disabled = true; });
+														fetch('./managerSignOffUnlock', { method: 'POST', body: fd })
+															.then(res => res.text().then(text => {
+																if (!res.ok) throw new Error(res.status < 500 && text ? text : 'Failed to process the manager action.');
+																alert(text);
+																window.location.reload();
+															}))
+															.catch(err => {
+																alert(err.message);
+																execActionButtons.querySelectorAll('button').forEach(b => { b.disabled = false; });
+															});
+													};
+												};
+												bindUnlockBtn('btn-mgr-unlock-revoke', 'REVOKE', 'Revoke the CRO and CCO sign off? Both must verify again. Enter your remarks:');
+												bindUnlockBtn('btn-mgr-unlock-revert', 'REVERT', 'Revert this value to the maker? It must be entered and verified again. Enter your remarks:');
+											}
+										}
+
 
 
 
@@ -21810,8 +21903,7 @@
 				const hasAutoTotalInputs = document.querySelectorAll('input[data-auto-total="true"]').length > 0;
 				if (!isChecker && !isManager && !isCRO && !isCCO
 						&& deptValidation !== 'YES' && specialAllocation !== 'YES'
-						&& formMode !== 'bankinformation' && formMode !== 'conductcultureassessment'
-						&& hasAutoTotalInputs) {
+						&& (hasAutoTotalInputs || (window.MC_MAPPED_TARGETS_SET && window.MC_MAPPED_TARGETS_SET.size > 0))) {
 					const recalcBtn = document.createElement('button');
 					recalcBtn.type = 'button';
 					recalcBtn.className = 'role-btn';
@@ -21819,7 +21911,7 @@
 					recalcBtn.style.marginLeft = '10px';
 					recalcBtn.style.whiteSpace = 'nowrap';
 					recalcBtn.innerHTML = 'Recalculate Totals';
-					recalcBtn.title = 'Recalculate and save total rows for previously entered data';
+					recalcBtn.title = 'Recalculate and save the function totals and formula mapped cells using the latest saved data';
 
 					const toggleBtn = document.getElementById('toggleTableBtn');
 					const datePickerGroup = document.getElementById('datePickerGroup');
@@ -21833,61 +21925,56 @@
 					}
 
 					recalcBtn.addEventListener('click', function () {
-						const totalInputs = document.querySelectorAll('input[data-auto-total="true"]');
-						if (totalInputs.length === 0) {
-							alert("No auto-calculating total rows found on this page.");
+						if (!confirm("This will recalculate the function totals and formula mapped cells using the latest saved data. Cells whose value changes must be verified by CRO and CCO again. Do you want to proceed?")) {
 							return;
 						}
 
-						if (!confirm("This will recalculate and save all total rows on this page based on the data currently shown. Do you want to proceed?")) {
-							return;
-						}
+						const cellNameOf = el => el.getAttribute('data-cellname') || el.name || el.id;
+						const totals = Array.from(document.querySelectorAll('input[data-auto-total="true"]'))
+							.filter(inp => cellNameOf(inp) && inp._childInputs && inp._childInputs.length > 0)
+							.map(inp => ({
+								cell: cellNameOf(inp),
+								op: getCellConfiguredOperation(inp) || 'SUM',
+								children: inp._childInputs.map(cellNameOf).filter(Boolean)
+							}));
 
-						document.getElementById("bob-loader").setAttribute("aria-hidden", "false");
-						let promises = [];
-						let savedCount = 0;
+						const loader = document.getElementById("bob-loader");
+						loader.setAttribute("aria-hidden", "false");
+						recalcBtn.disabled = true;
 
-						totalInputs.forEach(inp => {
-							const totalCellName = inp.getAttribute('data-cellname') || inp.name || inp.id;
-
-							if (!totalCellName) return;
-
-
-							calculateColumnTotal(inp);
-							if (!(inp._childInputs && inp._childInputs.some(ci => ((ci.value !== undefined ? ci.value : ci.innerText) || '').trim() !== ''))) return;
-
-							const fd = new FormData();
-							fd.append("formMode", formMode);
-							fd.append("reportDate", contextReportDate);
-							fd.append("source", "Legacy Recalculation");
-							fd.append("columnHeader", inp.getAttribute('data-fieldname') || "Total");
-							fd.append("rowCol2Value", "Total");
-							fd.append("cellName", totalCellName);
-							fd.append("cellId", inp.id || totalCellName);
-							fd.append("dataValue", inp.value);
-							fd.append("justification", "Auto-calculated legacy sum");
-							fd.append("checkerJustification", "");
-							fd.append("productValue", "Total");
-							fd.append("verifyFlg", "");
-							fd.append("modifyFlg", "C");
-							fd.append("remarks", "");
-							fd.append("timeperiod", timeperiod);
-
-							let p = fetch('./savedatarecord', { method: 'POST', body: fd })
-								.then(res => { if (res.ok) savedCount++; })
-								.catch(err => console.error("Error saving total:", err));
-
-							promises.push(p);
-						});
-
-						Promise.all(promises).then(() => {
-							document.getElementById("bob-loader").setAttribute("aria-hidden", "true");
-							alert(`Recalculation complete! Successfully saved ${savedCount} total cells.`);
-							window.location.reload();
-						});
+						fetch('./recalculateMcTotals', {
+							method: 'POST',
+							headers: { 'Content-Type': 'application/json' },
+							body: JSON.stringify({ formMode: formMode, reportDate: contextReportDate, timeperiod: timeperiod, totals: totals })
+						})
+							.then(res => res.json().catch(() => ({})).then(body => {
+								if (!res.ok) throw new Error(body.error || 'Failed to recalculate the totals.');
+								return body;
+							}))
+							.then(result => {
+								const count = Object.keys(result.updated || {}).length;
+								let msg = count > 0
+									? `Recalculation complete! ${count} cell(s) updated.`
+									: 'All totals and mapped cells are already up to date.';
+								if (result.failedRules && result.failedRules.length > 0) {
+									msg += `\nThese formula rules could not be calculated: ${result.failedRules.join(', ')}`;
+								}
+								if (result.signedOff && result.signedOff.length > 0) {
+									msg += `\n${result.signedOff.length} cell(s) are signed off by CRO & CCO and were not changed. A Manager must revoke them first.`;
+								}
+								alert(msg);
+								window.location.reload();
+							})
+							.catch(err => {
+								console.error("Recalculate failed:", err);
+								alert(err.message);
+							})
+							.finally(() => {
+								loader.setAttribute("aria-hidden", "true");
+								recalcBtn.disabled = false;
+							});
 					});
 				}
-
 
 				function executeDatabaseAction(actionType, modifyFlagVal, btnClicked) {
 					if (!currentEditingInput) return;
@@ -21961,6 +22048,7 @@
 
 					fetch('./savedatarecord', { method: 'POST', body: formData })
 						.then(response => {
+							if (response.status === 423) return response.text().then(text => { throw Object.assign(new Error(text), { isLocked: true }); });
 							if (!response.ok) throw new Error("Network response was not ok");
 							return response.text();
 						})
@@ -22065,7 +22153,7 @@
 						})
 						.catch(error => {
 							console.error('Error saving record:', error);
-							alert("Failed to process request to the database.");
+							alert(error.isLocked ? error.message : "Failed to process request to the database.");
 							btnClicked.innerText = originalBtnText;
 							btnClicked.disabled = false;
 						});
@@ -22131,6 +22219,7 @@
 
 					fetch('./savedatarecord', { method: 'POST', body: formData })
 						.then(res => {
+							if (res.status === 423) return res.text().then(text => { throw Object.assign(new Error(text), { isLocked: true }); });
 							if (!res.ok) throw new Error("Failed to save CRO/CCO action");
 							return res.text();
 						})
@@ -22216,7 +22305,7 @@
 						})
 						.catch(err => {
 							console.error(err);
-							alert("Failed to process CRO/CCO action.");
+							alert(err.isLocked ? err.message : "Failed to process CRO/CCO action.");
 							btnClicked.innerText = origText;
 							btnClicked.disabled = false;
 						});
@@ -22629,7 +22718,11 @@
 							modeTd.style.verticalAlign = 'middle';
 							if (detectedRowKey) {
 								const curMode = (window.MC_SPECIAL_ROW_RULES && window.MC_SPECIAL_ROW_RULES[detectedRowKey]) || 'BOTH';
-								modeTd.innerHTML = `
+								const isFunctionRow = detectedRowKey === window.getMcTotalRowKey(getSpecialAllocFormMode());
+								modeTd.innerHTML = !isFunctionRow ? `
+									<select class="form-control form-control-sm special-row-mode-select" data-rowkey="${detectedRowKey}" style="min-width: 145px; font-size: 12px;" title="Functions are available only for the total row">
+										<option value="DEPT" selected>Department Only</option>
+									</select>` : `
 									<select class="form-control form-control-sm special-row-mode-select" data-rowkey="${detectedRowKey}" style="min-width: 145px; font-size: 12px;">
 										<option value="BOTH" ${curMode === 'BOTH' ? 'selected' : ''}>Both (Dept &amp; Func)</option>
 										<option value="DEPT" ${curMode === 'DEPT' ? 'selected' : ''}>Department Only</option>
@@ -23902,6 +23995,15 @@
 			const fieldNameText = fieldName;
 
 			currentEditingInput = { name: targetCellName, id: targetCellName };
+
+			// Do not keep the CRO/CCO/Manager buttons of the cell that was opened before
+			['exec-remarks-container', 'exec-action-buttons'].forEach(id => {
+				const el = document.getElementById(id);
+				if (el) {
+					el.style.display = 'none';
+					el.innerHTML = '';
+				}
+			});
 
 			const descSpan = document.getElementById('modal-col2-val');
 			if (descSpan) {
