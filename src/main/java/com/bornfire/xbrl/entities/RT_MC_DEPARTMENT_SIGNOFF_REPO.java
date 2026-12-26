@@ -43,6 +43,29 @@ public interface RT_MC_DEPARTMENT_SIGNOFF_REPO extends JpaRepository<RT_MC_DEPAR
 	List<MC_Service_audit_entity> findMakerEntries(@Param("screen") String screen,
 			@Param("reportDate") String reportDate, @Param("funcCodes") List<String> funcCodes);
 
+	/**
+	 * Audit entries of one report date that can be a verification by the CCO or CRO, newest first. The first save of a
+	 * cell is audited as ADD, also when it is a verification, so the ADD entries of these users are included.
+	 */
+	@Query("SELECT a FROM MC_Service_audit_entity a WHERE a.domain_id = :reportDate AND (a.func_code = :verifyCode "
+			+ "OR (a.func_code = 'ADD' AND a.entry_user IN "
+			+ "(SELECT u.userid FROM UserProfile u WHERE UPPER(TRIM(u.designation)) = :role))) "
+			+ "ORDER BY a.entry_time DESC")
+	List<MC_Service_audit_entity> findExecVerifyEntries(@Param("reportDate") String reportDate,
+			@Param("role") String role, @Param("verifyCode") String verifyCode);
+
+	/** Form mode and column header of every cell of the period(s) that is verified by the CCO now. */
+	@Query("SELECT r.formMode, r.columnHeader FROM RT_MC_DATA_RECORD_ENTITY r WHERE r.reportDate = :reportDate "
+			+ "AND r.timeperiod IN (:timeperiods) AND r.ccoVerifyFlg = 'Y'")
+	List<Object[]> findCcoVerifiedCells(@Param("reportDate") Date reportDate,
+			@Param("timeperiods") List<String> timeperiods);
+
+	/** Form mode and column header of every cell of the period(s) that is verified by the CRO now. */
+	@Query("SELECT r.formMode, r.columnHeader FROM RT_MC_DATA_RECORD_ENTITY r WHERE r.reportDate = :reportDate "
+			+ "AND r.timeperiod IN (:timeperiods) AND r.croVerifyFlg = 'Y'")
+	List<Object[]> findCroVerifiedCells(@Param("reportDate") Date reportDate,
+			@Param("timeperiods") List<String> timeperiods);
+
 	/** Department of a login, from the user profile. */
 	@Query("SELECT u.department FROM UserProfile u WHERE u.userid = :userId")
 	String findDepartmentByUserId(@Param("userId") String userId);

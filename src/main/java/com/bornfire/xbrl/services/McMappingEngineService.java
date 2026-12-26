@@ -1006,23 +1006,6 @@ public class McMappingEngineService {
 			}
 		}
 
-		// A table that got a new value is no longer fully verified, so its tick mark is removed
-		Set<String> changedModes = new LinkedHashSet<>();
-		for (String key : updated.keySet()) {
-			changedModes.add(key.substring(0, key.indexOf(':')));
-		}
-		for (String m : changedModes) {
-			Set<String> tables = new LinkedHashSet<>(
-					Arrays.asList(tableAllService.getMainTableName(m, "R7_X"), tableAllService.getMainTableName(m, "R99_X")));
-			for (String table : tables) {
-				entityManager
-						.createNativeQuery("UPDATE " + table + " SET VERIFY_FLG = NULL WHERE REPORT_DATE = :reportDate"
-								+ " AND BRANCH_CODE = :timeperiod AND VERIFY_FLG = 'Y'")
-						.setParameter("reportDate", new java.sql.Date(reportDate.getTime()))
-						.setParameter("timeperiod", period).executeUpdate();
-			}
-		}
-
 		Map<String, Object> out = new LinkedHashMap<>();
 		out.put("updated", updated);
 		out.put("failedRules", failedRules);
@@ -1240,6 +1223,28 @@ public class McMappingEngineService {
 		record.setCroVerifyFlg(null);
 		record.setCcoVerifyFlg(null);
 		dataRecordRepo.saveAndFlush(record); // reports a duplicate record here, not at the end of the transaction
+		clearTableTick(targetMode, reportDate, timeperiod);
+	}
+
+	/** Removes the tick mark of a table: one of its cells has a new value or is no longer verified. */
+	public void clearTableTick(String formMode, Date reportDate, String timeperiod) {
+		if (formMode == null || reportDate == null || timeperiod == null) {
+			return;
+		}
+		String mode = formMode.trim().toLowerCase();
+		// Some tables are stored in two database tables; both hold the flag
+		Set<String> tables = new LinkedHashSet<>(Arrays.asList(tableAllService.getMainTableName(mode, "R7_X"),
+				tableAllService.getMainTableName(mode, "R99_X")));
+		for (String table : tables) {
+			if (table == null || !table.matches("RT_MC_TABLE[0-9_]+")) {
+				continue;
+			}
+			entityManager
+					.createNativeQuery("UPDATE " + table + " SET VERIFY_FLG = NULL WHERE REPORT_DATE = :reportDate"
+							+ " AND BRANCH_CODE = :timeperiod AND VERIFY_FLG = 'Y'")
+					.setParameter("reportDate", new java.sql.Date(reportDate.getTime()))
+					.setParameter("timeperiod", timeperiod).executeUpdate();
+		}
 	}
 
 	/** true when the database refused a record because another user saved the same one at the same moment (ORA-00001). */

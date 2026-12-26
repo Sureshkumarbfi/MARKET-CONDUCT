@@ -1567,6 +1567,7 @@ public class RT_MC_NavigationController {
 				if (rowsUpdated > 0) {
 					if (flagToSave == null || "N".equals(flagToSave)) {
 						rT_MC_DATA_RECORD_REPO.clearExecVerifyFlags(formMode, contextDate, cellName, timeperiod);
+						mcMappingEngineService.clearTableTick(formMode, contextDate, timeperiod);
 					}
 					String changedDetails = changesJoiner.toString();
 					System.out.println("Changed Details : " + changedDetails);
@@ -1744,6 +1745,10 @@ public class RT_MC_NavigationController {
 					System.out.println("ERROR updating main table: " + e.getMessage());
 					e.printStackTrace();
 				}
+			}
+			// Everything except a verification leaves the cell unverified, so the table loses its tick mark
+			if (!"Y".equalsIgnoreCase(verifyFlg) && !"Y".equalsIgnoreCase(execAction)) {
+				mcMappingEngineService.clearTableTick(formMode, contextDate, timeperiod);
 			}
 			if (contextDate != null && cellName != null && !cellName.trim().isEmpty()) {
 				try {
@@ -3942,6 +3947,42 @@ public class RT_MC_NavigationController {
 			return out;
 		}
 
+		/**
+		 * "Name (ID) dd.MM.yyyy HH:mm" of the last cell verified by the CCO or CRO in the period, or "" when no cell is
+		 * verified. Written like the department sign off: name from the user profile, date and time from the audit entry.
+		 * An entry counts only while a cell of its table and column is still verified, so a revoked or reverted
+		 * verification is not shown.
+		 */
+		private String dsoLastExecVerification(String role, Date reportDate, String timeperiod) {
+			String tp = timeperiod == null || timeperiod.trim().isEmpty() ? "QUARTERLY" : timeperiod.trim().toUpperCase();
+			List<String> periods = "ALL".equals(tp) ? Arrays.asList("QUARTERLY", "YEARLY") : Arrays.asList(tp);
+
+			Map<String, Set<String>> verified = new HashMap<String, Set<String>>(); // screen name -> column headers
+			for (Object[] cell : "CCO".equals(role) ? mcSignOffRepo.findCcoVerifiedCells(reportDate, periods)
+					: mcSignOffRepo.findCroVerifiedCells(reportDate, periods)) {
+				if (cell[0] == null || cell[1] == null || mcsoNorm(cell[1].toString()).isEmpty()) continue;
+				verified.computeIfAbsent(rT_MC_TABLE_Service.screenName(cell[0].toString()), k -> new HashSet<String>())
+						.add(mcsoNorm(cell[1].toString()));
+			}
+			if (verified.isEmpty()) return "";
+
+			for (MC_Service_audit_entity a : mcSignOffRepo.findExecVerifyEntries(
+					new SimpleDateFormat("dd-MM-yyyy").format(reportDate), role, role + " Y")) {
+				Set<String> headers = verified.get(a.getAudit_screen());
+				if (headers == null || a.getFIELD_HEADER() == null) continue;
+				String field = mcsoNorm(a.getFIELD_HEADER()); // "<row> - <column header>"
+				for (String header : headers) {
+					if (field.endsWith("- " + header)) {
+						String id = a.getEntry_user();
+						String name = mcSignOffRepo.findUserNameByUserId(id);
+						if (name == null || name.trim().isEmpty()) name = a.getEntry_user_name(); // user no longer exists
+						return DeptSignOffHelper.joinNameAndDateTime(mcsoNameAndId(name, id), a.getEntry_time());
+					}
+				}
+			}
+			return "";
+		}
+
 		@GetMapping("/deptsignoff/download")
 		public ResponseEntity<byte[]> dsoDownload(
 				@RequestParam(value = "reportDate", required = false) String reportDate,
@@ -3973,7 +4014,8 @@ public class RT_MC_NavigationController {
 
 				java.nio.file.Path template = java.nio.file.Paths.get(dsoTemplateDir, "Sign Off v1.xlsx");
 				byte[] excelBytes = com.bornfire.xbrl.services.DeptSignOffExcel.build(
-						template, rd, timeperiod, generatedBy, departments, signed);
+						template, rd, timeperiod, generatedBy, departments, signed,
+						dsoLastExecVerification("CCO", rd, timeperiod), dsoLastExecVerification("CRO", rd, timeperiod));
 
 				HttpHeaders headers = new HttpHeaders();
 				headers.add("Content-Type",

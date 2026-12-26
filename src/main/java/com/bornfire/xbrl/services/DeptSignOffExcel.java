@@ -24,6 +24,7 @@ public final class DeptSignOffExcel {
 	// Row and column numbers are zero-based: row 9 is Excel row 10, column 1 is column B.
 	private static final int FIRST_DEPT_ROW = 9;
 	private static final int TEMPLATE_DEPT_ROWS = 14;
+	private static final int EXEC_ROW = 24; // Excel row 25: CCO in B25, CRO in F25
 
 	private DeptSignOffExcel() {
 	}
@@ -31,9 +32,11 @@ public final class DeptSignOffExcel {
 	/**
 	 * @param departments all departments, each as {name, tables, dataPoints}
 	 * @param signed      rows from DeptSignOffHelper.prepareDepartmentRows
+	 * @param cco         name, date and time of the last CCO verification, empty when there is none
+	 * @param cro         the same for the CRO
 	 */
 	public static byte[] build(Path template, Date reportDate, String timeperiod, String generatedBy,
-			List<String[]> departments, List<Map<String, Object>> signed) throws Exception {
+			List<String[]> departments, List<Map<String, Object>> signed, String cco, String cro) throws Exception {
 
 		String period = "Quarter ended " + new SimpleDateFormat("dd.MM.yyyy").format(reportDate)
 				+ ("YEARLY".equalsIgnoreCase(timeperiod) ? " (Annual)" : " (Quarterly)");
@@ -48,7 +51,10 @@ public final class DeptSignOffExcel {
 				Workbook wb = WorkbookFactory.create(in);
 				ByteArrayOutputStream out = new ByteArrayOutputStream()) {
 
-			fillSummary(wb.getSheet("CCO CRO"), period, generated, departments, signedByDept);
+			Sheet summary = wb.getSheet("CCO CRO");
+			fillSummary(summary, period, generated, departments, signedByDept);
+			set(summary, EXEC_ROW, 1, cco); // B25
+			set(summary, EXEC_ROW, 5, cro); // F25
 			fillDepartmentSheets(wb, period, generated, signed);
 
 			wb.setActiveSheet(0);
